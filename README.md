@@ -30,6 +30,8 @@
 > **In 2026 terms:** DFPN is *verifiable AI as DePIN*. Many independent operators run detection models on their own GPUs; a commit-reveal protocol stops them copying each other; outliers get slashed; and every verdict is meant to be anchored on-chain with a reconstructable audit trail. It sits at the intersection of two of the year's strongest theses — **on-chain & verifiable AI** and **decentralized physical infrastructure (DePIN)** — applied to the one AI output nobody can afford to take on trust: whether a piece of media is real. See the [**ROADMAP**](ROADMAP.md) for the phased path to mainnet and the cheapest route to production.
 
 > **Status (December 2026): research prototype, not deployed, not audited.** The Anchor programs, worker, indexer, SDK and dashboard build and have unit tests, but the end-to-end flow has not been run on a public cluster. The program IDs in `Anchor.toml` are placeholders (some collide with unrelated programs), several privileged instructions do not yet check who is calling them, and there is no DFPN token. Do not deploy this to mainnet or point it at real funds. Open problems are tracked as [issues](https://github.com/cryptuon/dfpn/issues), with [security](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Asecurity) items first, and on the [roadmap board](https://github.com/orgs/cryptuon/projects/1).
+>
+> **Token:** none exists. The draft token code in this repo is not deployed and has no value. Whether DFPN ever has a token is for the community to decide by consensus; any token would be earned, never sold.
 
 <br/>
 
