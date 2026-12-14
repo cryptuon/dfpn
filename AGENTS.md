@@ -30,7 +30,7 @@ Not in CI yet:
 - The Python model wrappers in `models/` (need PyTorch and downloaded weights).
 - The Astro marketing site in `site/` and the MkDocs site in `documentation/`.
 
-Toolchain: Rust stable (tested with 1.95), Anchor 0.30.1 and Solana 1.18 crates (both outdated, see the issues), Node 22.
+Toolchain: Rust 1.95.0 (pinned in CI: `solana-client` 1.18 fails to compile on newer Rust), Anchor 0.30.1 and Solana 1.18 crates (both outdated, see the issues), Node 22.
 
 ## Layout
 
