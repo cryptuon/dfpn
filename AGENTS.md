@@ -25,12 +25,12 @@ cd dashboard && npm ci && npm run build
 
 Not in CI yet:
 
-- `anchor build` / `anchor test` (needs the Anchor CLI and a local validator; `tests/dfpn.ts` is out of sync with the programs).
-- `cargo fmt --all -- --check` (the tree is not formatted yet).
+- `anchor build` / `anchor test` (needs the Anchor CLI and a local validator; `tests/dfpn.ts` is out of sync with the programs, see #11).
+- `cargo fmt --all -- --check` (the tree is not formatted yet, see #19).
 - The Python model wrappers in `models/` (need PyTorch and downloaded weights).
 - The Astro marketing site in `site/` and the MkDocs site in `documentation/`.
 
-Toolchain: Rust 1.95.0 (pinned in CI: `solana-client` 1.18 fails to compile on newer Rust), Anchor 0.30.1 and Solana 1.18 crates (both outdated, see the issues), Node 22.
+Toolchain: Rust 1.95.0 (pinned in CI: `solana-client` 1.18 fails to compile on newer Rust), Anchor 0.30.1 and Solana 1.18 crates (both outdated, see #10), Node 22.
 
 ## Layout
 
