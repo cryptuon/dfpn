@@ -1,7 +1,7 @@
 {
   "name": "dfpn",
   "version": "0.1.0",
-  "description": "Deepfake Proof Network - Decentralized coordination layer for deepfake detection",
+  "description": "Prototype Solana protocol for deepfake detection: staked workers run open models and commit-reveal their verdicts.",
   "private": true,
   "author": "Cryptuon Research <contact@cryptuon.com>",
   "license": "MIT",
