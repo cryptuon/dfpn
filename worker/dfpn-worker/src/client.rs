@@ -16,7 +16,7 @@ use std::str::FromStr;
 use crate::config::Config;
 
 // Program IDs (from Anchor.toml)
-const WORKER_REGISTRY_ID: &str = "EoXhjMqN6hzzEejkCzDv4qMrj4y1ZxdTsmWRZL9WDbQr";
+const WORKER_REGISTRY_ID: &str = "HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L";
 const ANALYSIS_MARKETPLACE_ID: &str = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
 const REWARDS_ID: &str = "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM";
 
@@ -25,6 +25,18 @@ const SEED_WORKER: &[u8] = b"worker";
 const SEED_COMMIT: &[u8] = b"commit";
 const SEED_REVEAL: &[u8] = b"reveal";
 const SEED_REWARD: &[u8] = b"reward";
+
+/// Anchor instruction discriminator: `sha256("global:<name>")[..8]`.
+///
+/// Computed instead of hardcoded so it cannot drift from what the on-chain
+/// programs expect.
+pub(crate) fn anchor_sighash(name: &str) -> [u8; 8] {
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::digest(format!("global:{name}").as_bytes());
+    let mut out = [0u8; 8];
+    out.copy_from_slice(&hash[..8]);
+    out
+}
 
 /// Worker status from on-chain account
 #[derive(Debug)]
@@ -94,10 +106,27 @@ struct WorkerAccountData {
     pub tasks_completed: u64,
     pub tasks_failed: u64,
     pub last_active_slot: u64,
-    pub status: u8,
+    pub status: WorkerStatusData,
     pub pending_unstake: u64,
     pub unstake_unlock_slot: u64,
     pub bump: u8,
+}
+
+/// Mirrors `dfpn_shared::WorkerStatus`. Borsh encodes the `Unbonding` variant
+/// with its `unlock_slot` inline, so the status is not a fixed single byte.
+#[derive(BorshDeserialize, Debug, Clone, Copy, PartialEq, Eq)]
+enum WorkerStatusData {
+    Active,
+    Inactive,
+    Slashed,
+    Unbonding { unlock_slot: u64 },
+}
+
+/// Decode an Anchor account, ignoring trailing padding bytes that
+/// `try_from_slice` would reject.
+fn decode_account<T: BorshDeserialize>(data: &[u8]) -> std::io::Result<T> {
+    let mut slice = data;
+    T::deserialize(&mut slice)
 }
 
 /// On-chain reward account data
@@ -197,11 +226,11 @@ impl DfpnClient {
             modalities
         );
 
-        // Build instruction data (Anchor format: 8-byte discriminator + args)
-        // register_worker discriminator: sha256("global:register_worker")[..8]
-        let mut data = vec![0x01, 0x8c, 0x43, 0x4d, 0x65, 0x8e, 0x7f, 0xa6]; // discriminator
-        data.extend_from_slice(&stake.to_le_bytes());
+        // Anchor format: 8-byte discriminator + args in declaration order
+        // (supported_modalities: u8, stake_amount: u64).
+        let mut data = anchor_sighash("register_worker").to_vec();
         data.push(modalities);
+        data.extend_from_slice(&stake.to_le_bytes());
 
         let accounts = vec![
             AccountMeta::new(self.pubkey(), true),          // operator (signer)
@@ -237,17 +266,16 @@ impl DfpnClient {
             .map_err(|e| anyhow!("Failed to fetch worker account: {}", e))?;
 
         // Deserialize using Borsh
-        let worker_data: WorkerAccountData = BorshDeserialize::try_from_slice(&account.data)
+        let worker_data: WorkerAccountData = decode_account(&account.data)
             .map_err(|e| anyhow!("Failed to deserialize worker account: {}", e))?;
 
         let status = match worker_data.status {
-            0 => WorkerStatusEnum::Active,
-            1 => WorkerStatusEnum::Inactive,
-            2 => WorkerStatusEnum::Slashed,
-            3 => WorkerStatusEnum::Unbonding {
-                unlock_slot: worker_data.unstake_unlock_slot,
-            },
-            _ => WorkerStatusEnum::Inactive,
+            WorkerStatusData::Active => WorkerStatusEnum::Active,
+            WorkerStatusData::Inactive => WorkerStatusEnum::Inactive,
+            WorkerStatusData::Slashed => WorkerStatusEnum::Slashed,
+            WorkerStatusData::Unbonding { unlock_slot } => {
+                WorkerStatusEnum::Unbonding { unlock_slot }
+            }
         };
 
         Ok(WorkerStatus {
@@ -291,7 +319,7 @@ impl DfpnClient {
 
         match self.rpc_client.get_account(&reward_pda) {
             Ok(account) => {
-                let reward_data: RewardAccountData = BorshDeserialize::try_from_slice(&account.data)
+                let reward_data: RewardAccountData = decode_account(&account.data)
                     .map_err(|e| anyhow!("Failed to deserialize reward account: {}", e))?;
 
                 Ok(PendingRewards {
@@ -319,8 +347,7 @@ impl DfpnClient {
         let (reward_pda, _) = self.derive_reward_pda(&self.pubkey());
 
         // Build claim instruction
-        // claim_rewards discriminator
-        let data = vec![0x95, 0x42, 0x6a, 0x14, 0x9d, 0x4c, 0x83, 0xae]; // discriminator
+        let data = anchor_sighash("claim_rewards").to_vec();
 
         let accounts = vec![
             AccountMeta::new_readonly(self.pubkey(), true), // claimant
@@ -357,7 +384,7 @@ impl DfpnClient {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
 
         // Build update instruction
-        let mut data = vec![0xd2, 0xf5, 0x32, 0x4a, 0x87, 0x6c, 0x99, 0x1b]; // discriminator
+        let mut data = anchor_sighash("update_worker").to_vec();
 
         // Encode optional modalities
         if let Some(m) = modalities {
@@ -403,7 +430,7 @@ impl DfpnClient {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
 
         // Build unstake instruction
-        let mut data = vec![0xa7, 0xb3, 0xc8, 0x21, 0x54, 0x67, 0x8a, 0x9f]; // discriminator
+        let mut data = anchor_sighash("request_unstake").to_vec();
         data.extend_from_slice(&amount.to_le_bytes());
 
         let accounts = vec![
@@ -434,7 +461,7 @@ impl DfpnClient {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
 
         // Build withdraw instruction
-        let data = vec![0xb5, 0x12, 0x43, 0x76, 0xa9, 0x8c, 0xdf, 0x02]; // discriminator
+        let data = anchor_sighash("withdraw_stake").to_vec();
 
         let accounts = vec![
             AccountMeta::new(self.pubkey(), true),
@@ -473,7 +500,7 @@ impl DfpnClient {
 
         // Build commit instruction
         // commit_result discriminator + commitment
-        let mut data = vec![0xc4, 0x23, 0x87, 0x5a, 0xb1, 0xde, 0x6f, 0x09]; // discriminator
+        let mut data = anchor_sighash("commit_result").to_vec();
         data.extend_from_slice(&commitment);
 
         let accounts = vec![
@@ -519,7 +546,7 @@ impl DfpnClient {
 
         // Build reveal instruction
         // reveal_result discriminator + verdict + confidence + detections_hash + salt
-        let mut data = vec![0xe8, 0x79, 0x2c, 0x41, 0x6b, 0xa3, 0xf7, 0x5d]; // discriminator
+        let mut data = anchor_sighash("reveal_result").to_vec();
         data.push(verdict);
         data.push(confidence);
         data.extend_from_slice(&detections_hash);
@@ -571,5 +598,72 @@ impl DfpnClient {
         Ok(std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_secs() as i64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn sighash_matches_anchor_for_every_instruction_the_worker_sends() {
+        // Expected values: sha256("global:<name>")[..8], computed independently.
+        let cases = [
+            ("register_worker", "16fd17e1e61f06c0"),
+            ("commit_result", "2d49e0de3043bfb9"),
+            ("reveal_result", "fba51b5634ea85ad"),
+            ("claim_rewards", "0490844774179750"),
+            ("update_worker", "de0c5b8d7d077d74"),
+            ("request_unstake", "2c9a6efda0ca3622"),
+            ("withdraw_stake", "9908168a69b05742"),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(hex(&anchor_sighash(name)), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn worker_registry_id_matches_program() {
+        assert_eq!(WORKER_REGISTRY_ID, "HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L");
+    }
+
+    fn worker_account_bytes(status: &[u8]) -> Vec<u8> {
+        let mut data = vec![0u8; 8]; // discriminator
+        data.extend_from_slice(&[7u8; 32]); // operator
+        data.extend_from_slice(&5_000u64.to_le_bytes()); // stake
+        data.extend_from_slice(&4_200u32.to_le_bytes()); // reputation_score
+        data.push(0b11); // supported_modalities
+        data.extend_from_slice(&3u64.to_le_bytes()); // tasks_completed
+        data.extend_from_slice(&1u64.to_le_bytes()); // tasks_failed
+        data.extend_from_slice(&99u64.to_le_bytes()); // last_active_slot
+        data.extend_from_slice(status);
+        data.extend_from_slice(&10u64.to_le_bytes()); // pending_unstake
+        data.extend_from_slice(&123u64.to_le_bytes()); // unstake_unlock_slot
+        data.push(254); // bump
+        data.extend_from_slice(&[0u8; 64]); // account padding
+        data
+    }
+
+    #[test]
+    fn decodes_padded_worker_account() {
+        let w: WorkerAccountData = decode_account(&worker_account_bytes(&[0])).unwrap();
+        assert_eq!(w.status, WorkerStatusData::Active);
+        assert_eq!(w.stake, 5_000);
+        assert_eq!(w.pending_unstake, 10);
+        assert_eq!(w.bump, 254);
+    }
+
+    #[test]
+    fn decodes_unbonding_status_with_inline_slot() {
+        let mut status = vec![3u8];
+        status.extend_from_slice(&777u64.to_le_bytes());
+        let w: WorkerAccountData = decode_account(&worker_account_bytes(&status)).unwrap();
+        assert_eq!(w.status, WorkerStatusData::Unbonding { unlock_slot: 777 });
+        assert_eq!(w.pending_unstake, 10);
+        assert_eq!(w.unstake_unlock_slot, 123);
     }
 }
