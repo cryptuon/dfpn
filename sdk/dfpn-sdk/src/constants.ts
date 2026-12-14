@@ -1,14 +1,18 @@
 import { PublicKey } from '@solana/web3.js';
 
 /**
- * Program IDs for DFPN programs
+ * Program IDs for DFPN programs.
+ *
+ * These must match the `declare_id!` value in each `programs/<name>/src/lib.rs` and the
+ * `[programs.*]` entries in `Anchor.toml`. They are not deployed on any public
+ * cluster yet; see the repository README for the current status.
  */
 export const PROGRAM_IDS = {
-  contentRegistry: new PublicKey('DFPNcontent111111111111111111111111111111111'),
-  analysisMarketplace: new PublicKey('DFPNmarket1111111111111111111111111111111111'),
-  modelRegistry: new PublicKey('DFPNmodel11111111111111111111111111111111111'),
-  workerRegistry: new PublicKey('DFPNworker1111111111111111111111111111111111'),
-  rewards: new PublicKey('DFPNrewards111111111111111111111111111111111'),
+  contentRegistry: new PublicKey('GokivDYuQXPZCWRkwMhdH2h91KpDQXBEmpgBgs55bnpH'),
+  analysisMarketplace: new PublicKey('9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin'),
+  modelRegistry: new PublicKey('Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS'),
+  workerRegistry: new PublicKey('HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L'),
+  rewards: new PublicKey('4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM'),
 };
 
 /**
