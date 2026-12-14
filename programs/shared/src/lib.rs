@@ -385,7 +385,7 @@ pub mod cpi {
 
     /// Anchor discriminator for process_request_rewards
     /// Computed as: sha256("global:process_request_rewards")[0..8]
-    pub const PROCESS_REQUEST_REWARDS_DISCRIMINATOR: [u8; 8] = [0x9d, 0x4b, 0x3e, 0x1c, 0x8a, 0x7f, 0x2d, 0x5e];
+    pub const PROCESS_REQUEST_REWARDS_DISCRIMINATOR: [u8; 8] = [0x40, 0xd1, 0xac, 0xa5, 0xb0, 0x12, 0x18, 0x6c];
 
     /// Build instruction data for process_request_rewards
     pub fn build_process_request_rewards_data(
@@ -498,6 +498,37 @@ pub mod cpi {
     /// Derive fee vault PDA
     pub fn derive_fee_vault_pda() -> (Pubkey, u8) {
         Pubkey::find_program_address(&[seeds::FEE_VAULT], &rewards_program_id())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use sha2::{Digest, Sha256};
+
+        #[test]
+        fn process_request_rewards_discriminator_matches_anchor_sighash() {
+            let hash = Sha256::digest(b"global:process_request_rewards");
+            assert_eq!(&hash[..8], &PROCESS_REQUEST_REWARDS_DISCRIMINATOR[..]);
+        }
+
+        #[test]
+        fn process_request_rewards_data_layout() {
+            let worker = Pubkey::new_unique();
+            let data = build_process_request_rewards_data(
+                42,
+                &[WorkerContribution { worker, reputation: 7, participated: true }],
+                None,
+            )
+            .unwrap();
+            assert_eq!(&data[..8], &PROCESS_REQUEST_REWARDS_DISCRIMINATOR[..]);
+            assert_eq!(&data[8..16], &42u64.to_le_bytes());
+            assert_eq!(&data[16..20], &1u32.to_le_bytes());
+            assert_eq!(&data[20..52], worker.as_ref());
+            assert_eq!(&data[52..56], &7u32.to_le_bytes());
+            assert_eq!(data[56], 1);
+            assert_eq!(data[57], 0);
+            assert_eq!(data.len(), 58);
+        }
     }
 }
 

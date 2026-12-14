@@ -1460,3 +1460,25 @@ pub struct DisputeResolved {
 pub struct DisputeClosed {
     pub dispute_id: Pubkey,
 }
+
+#[cfg(test)]
+mod tests {
+    use anchor_lang::Discriminator;
+
+    /// The marketplace calls the rewards program through a hand-built CPI in
+    /// `dfpn_shared::cpi`. Its discriminator must match what Anchor generates
+    /// for `rewards::process_request_rewards`, or every finalize_request with
+    /// enough reveals fails with InstructionFallbackNotFound.
+    #[test]
+    fn rewards_cpi_discriminator_matches_rewards_program() {
+        assert_eq!(
+            dfpn_shared::cpi::PROCESS_REQUEST_REWARDS_DISCRIMINATOR,
+            rewards::instruction::ProcessRequestRewards::DISCRIMINATOR
+        );
+    }
+
+    #[test]
+    fn rewards_cpi_program_id_matches_rewards_program() {
+        assert_eq!(dfpn_shared::cpi::rewards_program_id(), rewards::ID);
+    }
+}
