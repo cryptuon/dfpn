@@ -15,7 +15,8 @@
   <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Dashboard-Vue%203-4FC08D?style=flat-square&logo=vue.js&logoColor=white" alt="Vue 3" /></a>
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/SDK-TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
   <a href="https://pytorch.org"><img src="https://img.shields.io/badge/Models-PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch" /></a>
-  <a href="https://dfpn.cryptuon.com"><img src="https://img.shields.io/badge/Live-dfpn.cryptuon.com-8b5cf6?style=flat-square" alt="Live" /></a>
+  <a href="https://dfpn.cryptuon.com"><img src="https://img.shields.io/badge/Site-dfpn.cryptuon.com-8b5cf6?style=flat-square" alt="Site" /></a>
+  <a href="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml"><img src="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +27,9 @@
 
 > **DFPN is a decentralized coordination layer for deepfake detection on Solana.** It connects clients who need media verified with independent node operators running their own detection models and GPU infrastructure. Economic incentives -- staking, rewards, and slashing -- ensure honest, accurate results without any central authority.
 
-> **In 2026 terms:** DFPN is *verifiable AI as DePIN*. Many independent operators run detection models on their own GPUs; a commit-reveal protocol stops them copying each other; outliers get slashed; and every verdict is anchored on-chain with a reconstructable audit trail. It sits at the intersection of two of the year's strongest theses — **on-chain & verifiable AI** and **decentralized physical infrastructure (DePIN)** — applied to the one AI output nobody can afford to take on trust: whether a piece of media is real. See the [**ROADMAP**](ROADMAP.md) for the phased path to mainnet and the cheapest route to production.
+> **In 2026 terms:** DFPN is *verifiable AI as DePIN*. Many independent operators run detection models on their own GPUs; a commit-reveal protocol stops them copying each other; outliers get slashed; and every verdict is meant to be anchored on-chain with a reconstructable audit trail. It sits at the intersection of two of the year's strongest theses — **on-chain & verifiable AI** and **decentralized physical infrastructure (DePIN)** — applied to the one AI output nobody can afford to take on trust: whether a piece of media is real. See the [**ROADMAP**](ROADMAP.md) for the phased path to mainnet and the cheapest route to production.
+
+> **Status (December 2026): research prototype, not deployed, not audited.** The Anchor programs, worker, indexer, SDK and dashboard build and have unit tests, but the end-to-end flow has not been run on a public cluster. The program IDs in `Anchor.toml` are placeholders (some collide with unrelated programs), several privileged instructions do not yet check who is calling them, and there is no DFPN token. Do not deploy this to mainnet or point it at real funds. Open problems are tracked as [issues](https://github.com/cryptuon/dfpn/issues), with [security](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Asecurity) items first, and on the [roadmap board](https://github.com/orgs/cryptuon/projects/1).
 
 <br/>
 
@@ -38,7 +41,7 @@
 </td>
 <td align="center" width="33%">
 <h4>Economic Security</h4>
-<p>Workers stake DFPN tokens as commitment. Accurate work earns rewards. Fraud gets slashed. The protocol aligns incentives without trusting anyone.</p>
+<p>Workers stake DFPN tokens as commitment. Accurate work earns rewards. Fraud gets slashed. The goal is incentives that work without a trusted operator (the token is not issued yet).</p>
 </td>
 <td align="center" width="33%">
 <h4>Open & Composable</h4>
@@ -101,7 +104,7 @@ sequenceDiagram
     S-->>W3: Reward
 ```
 
-**9 steps. Fully on-chain. Trustless end-to-end.**
+**Seven steps. Requests, commitments, reveals and settlement are on-chain; media and inference stay off-chain.**
 
 1. **Submit** -- Client posts media hash + fee + required modalities
 2. **Route** -- Workers poll for matching requests
@@ -140,9 +143,8 @@ Stake DFPN tokens, run detection models on your hardware, and earn rewards for e
 
 Submit images, videos, or audio for deepfake analysis. Get consensus verdicts from multiple independent workers with full audit trails.
 
-- SDK: TypeScript & Python
-- Cost: **~0.002-0.008 SOL** per request
-- Speed: **1-30 seconds**
+- SDK: TypeScript (Python planned)
+- Cost and latency: not measured yet; set by request fee and commit/reveal windows
 
 [Get started as a Client &rarr;](documentation/docs/getting-started/clients.md)
 
@@ -169,14 +171,16 @@ Register your detection models on the network. Every time a worker uses your mod
 
 ## Detection Models
 
-Four pre-configured models ship with the worker client, covering the major deepfake modalities:
+The worker ships wrappers for four open-source detectors, one per major modality. Weights are downloaded separately (`scripts/setup-models.sh`); some must be fetched by hand.
 
-| Model | Modality | Architecture | Accuracy | GPU Speed |
-|:------|:---------|:-------------|:--------:|:---------:|
-| **face-forensics** | Face Manipulation | SBI / EfficientNet-B4 | 97.2% | 50ms |
-| **universal-fake-detect** | AI-Generated Images | CLIP-ViT-L/14 | 99.8% | 100ms |
-| **video-ftcn** | Video Authenticity | Xception + Temporal CNN | 96.4% | 2s |
-| **ssl-antispoofing** | Voice Cloning | wav2vec 2.0 / XLSR-53 | 99.2% | 200ms |
+| Model | Modality | Architecture | Upstream benchmark |
+|:------|:---------|:-------------|:-------------------|
+| **face-forensics** | Face Manipulation | SBI / EfficientNet-B4 | FaceForensics++ (c23) |
+| **universal-fake-detect** | AI-Generated Images | CLIP-ViT-L/14 | ProGAN-trained, cross-generator test set |
+| **video-ftcn** | Video Authenticity | Xception + Temporal CNN | FaceForensics++ |
+| **ssl-antispoofing** | Voice Cloning | wav2vec 2.0 / XLSR-53 | ASVspoof 2021 LA |
+
+Accuracy and latency figures for these models (see `docs/detection-models.md`) are the ones reported by the original authors on their academic benchmarks. They have not been reproduced with these wrappers, and off-the-shelf detectors score far lower on in-the-wild media: [Deepfake-Eval-2024](https://arxiv.org/abs/2503.02857) reports AUC drops of 45-50% versus those benchmarks. A reproducible evaluation harness is planned ([benchmark issues](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Abenchmark)).
 
 Workers can run any combination of models. Model developers can register new models permissionlessly.
 
