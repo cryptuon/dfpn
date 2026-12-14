@@ -319,6 +319,15 @@ Full documentation is available at [dfpn.cryptuon.com](https://dfpn.cryptuon.com
 | SDK | TypeScript, @solana/web3.js |
 | Detection | Python, PyTorch, CLIP, wav2vec 2.0 |
 
+## Contributors
+
+Thanks to everyone who has contributed. Pick an issue labelled [`good first issue`](https://github.com/cryptuon/dfpn/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+or browse the [roadmap board](https://github.com/orgs/cryptuon/projects/1) to join them.
+
+[![Contributors](https://contrib.rocks/image?repo=cryptuon/dfpn)](https://github.com/cryptuon/dfpn/graphs/contributors)
+
+See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/main/CONTRIBUTORS.md).
+
 ---
 
 <p align="center">

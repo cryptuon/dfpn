@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/cryptuon/dfpn/discussions/categories/q-a
+    about: Ask how to run a worker, use the SDK or read a verdict.
+  - name: Report a security vulnerability
+    url: https://github.com/cryptuon/dfpn/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.
