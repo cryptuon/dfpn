@@ -1,6 +1,6 @@
 # Roadmap (Solana)
 
-A realistic, phased roadmap to launch DFPN on Solana without building a new chain. Timelines depend on team size and funding; each phase is defined by measurable deliverables.
+A realistic, phased roadmap to launch DFPN on Solana without building a new chain. Timelines depend on contributor capacity; each phase is defined by measurable deliverables.
 
 ## Phase 0: Research and Foundations (4-6 weeks)
 
@@ -27,7 +27,7 @@ A realistic, phased roadmap to launch DFPN on Solana without building a new chai
 
 ## Phase 3: Mainnet Beta (8-12 weeks)
 
-- SPL token treasury and reward pool.
+- Community treasury and fee-funded reward pool (no token unless the community decides on one by consensus).
 - Governance via SPL Governance (Realms).
 - Security audit of all programs.
 - Public beta with capped volume and clear SLAs.

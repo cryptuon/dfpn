@@ -28,6 +28,9 @@ theme:
     - search.highlight
     - content.code.copy
 
+not_in_nav: |
+  concepts/tokenomics.md
+
 nav:
   - Home: index.md
   - Getting Started:
@@ -38,7 +41,6 @@ nav:
   - Concepts:
     - Architecture: concepts/architecture.md
     - How It Works: concepts/how-it-works.md
-    - Tokenomics: concepts/tokenomics.md
     - Detection Models: concepts/detection-models.md
   - Reference:
     - API Specification: reference/api.md

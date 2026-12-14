@@ -33,7 +33,7 @@ Models are developed and hosted by independent parties. DFPN only tracks metadat
 Node operators run their own infrastructure and choose which models to deploy.
 
 1. **Setup**: Operator provisions GPU/CPU infrastructure and installs chosen detection models.
-2. **Registration**: Operator stakes DFPN tokens and declares supported modalities and models.
+2. **Registration**: Operator posts a slashable stake and declares supported modalities and models.
 3. **Task Selection**: Operator's node pulls jobs matching their capabilities from the marketplace.
 4. **Inference**: Operator runs models locally on their infrastructure (DFPN never sees the inference).
 5. **Submission**: Results are committed then revealed via the commit-reveal protocol.

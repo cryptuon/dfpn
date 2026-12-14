@@ -2,7 +2,7 @@
 
 **Vision:** make deepfake detection a *verifiable, decentralized public utility* rather than a proprietary black box. DFPN is verifiable-AI-as-DePIN: many independent operators run detection models on their own GPUs, a commit-reveal protocol stops collusion, reputation-weighted consensus produces a verdict, outliers are slashed, and every result is anchored on Solana with a reconstructable audit trail. The goal is a network where *nobody* — not Cryptuon, not any single vendor — owns the definition of "real," and where the honest strategy is always the profitable one.
 
-This document is the north-star plan. It complements the more granular [`docs/roadmap.md`](docs/roadmap.md) and [`docs/milestone-plan.md`](docs/milestone-plan.md), which hold the phase-by-phase engineering schedule and budget ranges. Timelines here are directional and depend on team size and funding; each milestone is defined by measurable deliverables, not dates.
+This document is the north-star plan. It complements the more granular [`docs/roadmap.md`](docs/roadmap.md) and [`docs/milestone-plan.md`](docs/milestone-plan.md), which hold the phase-by-phase engineering schedule and budget ranges. Timelines here are directional and depend on contributor capacity; each milestone is defined by measurable deliverables, not dates.
 
 > **Where DFPN fits in the 2026 stack:** on-chain & verifiable AI + DePIN. As AI outputs drive more consequential decisions, "trust the model" stops scaling. DFPN's contribution is a concrete, narrow, checkable instance of verifiable AI — a media-authenticity verdict backed by staked, independent compute — rather than a general-purpose "AI oracle." Staying narrow is a feature: one checkable claim, real economic stakes, no privileged party who should own the answer.
 
@@ -35,8 +35,10 @@ This document is the north-star plan. It complements the more granular [`docs/ro
 
 **Objective: turn on real economics under a security audit, with capped volume.**
 
-- SPL token treasury and reward pool live; fee splits enforced on-chain (65% workers / 20% model developers / 10% treasury / 5% insurance).
-- Governance via SPL Governance (Realms): fee splits, stake floors, slashing ranges, emission cadence, benchmark rotation.
+> No mainnet launch and no token happen until the Cryptuon Research community reaches consensus on them. The earlier DFPN token design has been [withdrawn](documentation/docs/concepts/tokenomics.md); any future token would be earned through contribution or protocol work and never sold.
+
+- Community treasury and fee-funded reward pool live; fee splits enforced on-chain (65% workers / 20% model developers / 10% treasury / 5% insurance).
+- Governance via SPL Governance (Realms): fee splits, stake floors, slashing ranges, benchmark rotation.
 - Security audit of all programs completed and fixes applied; time-locked upgrade authority under multisig.
 - Capped public beta with clear SLAs, operational runbooks, and an incident-response workflow (detect → triage → contain → eradicate → recover → postmortem).
 - **Exit criteria:** stable economics, low dispute rate, predictable fees, no unresolved audit findings.
@@ -65,7 +67,7 @@ The fastest, lowest-cost way to a *credible, verifiable* production network — 
 
 ### Cheapest viable chain / infra target: Solana mainnet-beta (thin), not a new devnet cycle
 
-For a Solana/Anchor protocol, **Solana mainnet-beta is already the cheapest production-grade L1 available** — there is no cheaper "real" chain to move to, and the whole point (auditable, tamper-evident verdicts) requires a chain with real finality and real economic weight behind its state. Devnet/testnet are free but produce *no* production credibility: state is periodically reset, tokens are valueless, and no external party will trust a verdict anchored there. So the cheapest path is **not** to keep iterating on devnet indefinitely; it is to keep *development* on devnet and get a **thin, audited slice** onto mainnet-beta as early as possible.
+For a Solana/Anchor protocol, **Solana mainnet-beta is already the cheapest production-grade L1 available** — there is no cheaper "real" chain to move to, and the whole point (auditable, tamper-evident verdicts) requires a chain with real finality and real economic weight behind its state. Devnet/testnet are free but produce *no* production credibility: state is periodically reset, tokens are valueless, and no external party will trust a verdict anchored there. So the cheapest path is **not** to keep iterating on devnet indefinitely; it is to keep *development* on devnet and get a **thin, audited slice** onto mainnet-beta once the community agrees it is ready.
 
 Concretely, Solana is the right cost target because:
 
@@ -77,11 +79,11 @@ Concretely, Solana is the right cost target because:
 
 ### Production-viability changes (the checklist that turns devnet into a network people trust)
 
-1. **Operator onboarding** — Make it possible to bootstrap real GPU supply cheaply. Ship a one-command worker install path, publish a plain-language stake/reward/slashing explainer, and run a **higher-reward, slashing-grace bootstrap epoch** so early operators aren't punished for network-wide teething issues (an explicit contingency in the milestone plan). Target: a new operator goes from bare hardware to a first paid verdict in under an hour.
+1. **Operator onboarding** — Make it possible to bootstrap real GPU supply cheaply. Ship a one-command worker install path, publish a plain-language stake/reward/slashing explainer, and run a **slashing-grace bootstrap epoch** so early operators aren't punished for network-wide teething issues (an explicit contingency in the milestone plan). Target: a new operator goes from bare hardware to a first paid verdict in under an hour.
 
 2. **Detection-model accuracy benchmarks** — Stand up the evaluation harness with **rotating, hidden test sets** *before* mainnet economics go live. Publish reproducible per-modality accuracy and false-positive/false-negative rates for the reference models (face manipulation, AI-generated images, video authenticity, voice cloning). No mainnet rewards should flow against a benchmark a developer could overfit. This is the single biggest driver of whether verdicts are trustworthy.
 
-3. **Staking / slashing parameter audit** — Before real value is at stake, pin and stress-test the economic parameters: worker stake floor (≥ 5,000 DFPN, scaling ≥ 30× median request fee/epoch), model-developer stake (≥ 20,000 DFPN/version), challenger escrow (5% of disputed reward), and slashing bands (10% invalid / 25–50% fraud / 1–3% missed deadline). Verify with a small adversarial simulation that a sybil swarm or a colluding cartel is *net-unprofitable* at these settings, and wire the parameters to governance so they can be tightened without a redeploy.
+3. **Staking / slashing parameter audit** — Before real value is at stake, pin and stress-test the economic parameters: worker stake floor (scaling ≥ 30× median request fee/epoch), model-developer stake (per version), challenger escrow (5% of disputed reward), and slashing bands (10% invalid / 25–50% fraud / 1–3% missed deadline). Verify with a small adversarial simulation that a sybil swarm or a colluding cartel is *net-unprofitable* at these settings, and wire the parameters to governance so they can be tightened without a redeploy.
 
 4. **Media-hash data availability** — The chain stores only the content hash + storage URI; the media lives off-chain (IPFS / Arweave / S3). For production, close the **storage-substitution** vector: workers must fetch bytes and verify them against the on-chain hash before inference (already the design intent), and requests should support **multi-source retrieval** plus optional signed storage attestations so a swapped URI can't quietly change what gets analyzed. Recommend Arweave (or IPFS with a paid pinning guarantee) for anything that must remain auditable long after the verdict.
 

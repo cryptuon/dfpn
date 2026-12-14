@@ -85,7 +85,7 @@ solana config set --keypair ~/.config/solana/dfpn-worker.json
 Your worker wallet needs two types of funds:
 
 - **SOL** for Solana transaction fees (at least 0.5 SOL recommended)
-- **5,000 DFPN** tokens for staking
+- A stake in the local test mint for the operator bond (`MIN_WORKER_STAKE` in the SDK constants). There is no DFPN token on any public network; the earlier token design has been [withdrawn](../concepts/tokenomics.md).
 
 On devnet, you can get test SOL:
 
@@ -244,7 +244,7 @@ Your share of each epoch's reward pool is:
 epoch_reward = (your_score / total_scores) * epoch_pool * stake_weight
 ```
 
-Where `stake_weight` is a capped multiplier based on your staked DFPN.
+Where `stake_weight` is a capped multiplier based on your operator stake. The epoch pool is funded from request fees in this design; there are no token emissions.
 
 ---
 

@@ -95,9 +95,9 @@ solana airdrop 2 --keypair ~/.config/solana/worker.json --url devnet
 solana address --keypair ~/.config/solana/worker.json
 ```
 
-### 3. Acquire DFPN Tokens
+### 3. Fund the Operator Stake
 
-For mainnet, acquire DFPN through exchanges or the ecosystem.
+There is no DFPN token on any public network, and none can be bought. The earlier token design has been [withdrawn](tokenomics.md). For local and devnet testing, the stake uses a test mint:
 
 For devnet/testnet:
 ```bash

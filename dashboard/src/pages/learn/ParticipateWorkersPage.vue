@@ -57,7 +57,7 @@ const slashingRows = [
       <h3 class="text-xl font-semibold text-white">Run a Detection Node</h3>
       <p class="text-gray-400 mt-2">
         Workers provide GPU/CPU infrastructure to analyze media. You run detection models locally
-        and earn DFPN tokens for accurate, timely results.
+        and earn a share of request fees for accurate, timely results.
       </p>
     </div>
 
@@ -68,12 +68,12 @@ const slashingRows = [
         <InfoCard
           icon="M5 12h14M12 5l7 7-7 7"
           title="You Provide"
-          description="GPU/CPU hardware, detection models, storage, stable internet, and a 5,000 DFPN stake."
+          description="GPU/CPU hardware, detection models, storage, stable internet, and a slashable operator stake."
         />
         <InfoCard
           icon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
           title="You Receive"
-          description="Task assignments, DFPN token rewards, a reputation score, and 65% of request fees."
+          description="Task assignments, a reputation score, and 65% of request fees."
         />
       </div>
     </div>

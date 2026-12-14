@@ -19,7 +19,7 @@ Total: 7 full-time equivalents, plus part-time support.
 
 - Threat model and abuse cases agreed.
 - Evaluation harness with baseline datasets.
-- Initial tokenomics draft and governance model.
+- Governance model and operator stake/slashing parameters (the earlier token design has been [withdrawn](tokenomics.md)).
 - Acceptance: reproducible benchmarking and scoring policy.
 - Owners: product/ops lead, ML engineers, protocol engineers.
 
@@ -43,7 +43,7 @@ Total: 7 full-time equivalents, plus part-time support.
 
 ### M3: Mainnet Beta (8-12 weeks)
 
-- SPL token treasury and reward pool live.
+- Community treasury and fee-funded reward pool live (no token unless the community decides on one by consensus).
 - Governance via SPL Governance (Realms).
 - Security audit completed and fixes applied.
 - Capped public beta with operational runbooks.
@@ -70,7 +70,7 @@ Budgets assume 7 FTE at regional market rates plus infra and audit costs. Adjust
 
 ## Week-by-Week Schedule (Weeks 1-34)
 
-- Weeks 1-2: threat model, tokenomics, dataset selection (product/ops, ML)
+- Weeks 1-2: threat model, stake/slashing parameters, dataset selection (product/ops, ML)
 - Weeks 3-4: evaluation harness baseline, scoring metrics (ML, backend)
 - Weeks 5-6: Solana program specs, account design (protocol)
 - Weeks 7-8: content registry + request flow (protocol)

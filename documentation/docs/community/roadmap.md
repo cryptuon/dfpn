@@ -1,6 +1,6 @@
 # Roadmap
 
-DFPN development is organized into five phases, from initial research through mainnet launch and ecosystem growth.
+DFPN development is organized into five phases, from initial research toward a possible mainnet (decided by community consensus) and ecosystem growth.
 
 ---
 
@@ -55,11 +55,12 @@ Hardening the network with staking, reputation, and operational tooling ahead of
 
 ## Phase 3: Mainnet Beta
 
-**Duration:** 8--12 weeks | **Status:** :material-clock-outline: Upcoming
+**Duration:** not scheduled | **Status:** :material-clock-outline: Only by community consensus
 
-Production deployment with token economics, governance, and third-party security review.
+Production deployment with governance and third-party security review, if and when the Cryptuon Research community reaches consensus that DFPN is ready. The earlier token design has been [withdrawn](../concepts/tokenomics.md); whether DFPN ever has a token is for the community to decide.
 
-- [ ] SPL token deployment and treasury initialization
+- [ ] Community consensus on mainnet readiness
+- [ ] Community treasury initialization (fee-funded)
 - [ ] Governance integration via Realms DAO
 - [ ] Independent security audit of all on-chain programs
 - [ ] Mainnet program deployment with upgrade authority multisig

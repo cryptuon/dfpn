@@ -149,7 +149,7 @@ Once running, your node will:
 2. **Download** media files from storage URIs
 3. **Analyze** using configured detection models
 4. **Submit** results to the Solana blockchain
-5. **Earn** DFPN tokens based on accuracy and availability
+5. **Earn** a share of request fees based on accuracy and availability
 
 ## Common Issues
 

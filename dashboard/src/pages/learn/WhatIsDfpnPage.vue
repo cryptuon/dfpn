@@ -12,7 +12,7 @@ import StatHighlight from '../../components/learn/StatHighlight.vue'
         DFPN coordinates independent node operators to detect deepfakes using economic incentives on Solana.
       </p>
       <div class="flex justify-center gap-12">
-        <StatHighlight value="1B" label="Total Supply" />
+        <StatHighlight value="Open" label="Source" />
         <StatHighlight value="4" label="Detection Models" />
         <StatHighlight value="Solana" label="Blockchain" />
       </div>
@@ -77,7 +77,7 @@ import StatHighlight from '../../components/learn/StatHighlight.vue'
         <InfoCard
           icon="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"
           title="Workers"
-          description="Run detection hardware and earn DFPN tokens."
+          description="Run detection hardware and earn a share of fees."
         >
           <router-link to="/learn/participate" class="inline-block mt-3 text-sm text-dfpn-primary-light hover:underline">
             Learn more &rarr;

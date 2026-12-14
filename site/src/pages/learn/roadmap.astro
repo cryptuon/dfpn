@@ -6,7 +6,7 @@ import RoadmapTimeline from '../../components/learn/RoadmapTimeline.astro'
 const webPageLd = {
   '@type': 'WebPage',
   name: 'DFPN Roadmap',
-  description: 'Development timeline for DFPN from research foundations through mainnet launch and ecosystem scale.',
+  description: 'Development timeline for DFPN from research foundations toward a possible mainnet, decided by community consensus.',
   url: 'https://dfpn.cryptuon.com/learn/roadmap',
 }
 
@@ -43,9 +43,9 @@ const phases = [
   },
   {
     label: 'Phase 3',
-    title: 'Mainnet Beta',
-    duration: '8-12 weeks',
-    items: ['SPL token treasury launch', 'Governance via Realms', 'Security audits', 'Public beta with capped volume', 'Model marketplace'],
+    title: 'Mainnet Beta (by community consensus)',
+    duration: 'Not scheduled',
+    items: ['Community consensus on mainnet', 'Community treasury (fee-funded)', 'Governance via Realms', 'Security audits', 'Public beta with capped volume', 'Model marketplace'],
     status: 'upcoming' as const,
   },
   {
@@ -60,7 +60,7 @@ const phases = [
 
 <DashboardLayout
   title="DFPN Roadmap | Deepfake Proof Network"
-  description="Development timeline for DFPN from research foundations through mainnet launch and ecosystem scale."
+  description="Development timeline for DFPN from research foundations toward a possible mainnet, decided by community consensus."
 >
   <Fragment slot="head">
     <JsonLd data={[webPageLd, breadcrumbLd]} />
@@ -71,7 +71,7 @@ const phases = [
     <section class="bg-dfpn-surface border border-dfpn-border rounded-xl p-8">
       <h1 class="text-4xl font-bold text-white mb-4">Development Roadmap</h1>
       <p class="text-lg text-gray-400 max-w-3xl">
-        From research foundations through mainnet launch and beyond. DFPN is currently in the Testnet Pilot phase.
+        From research foundations toward a possible mainnet. DFPN is a research prototype; it goes to mainnet, and gets a token, only if the Cryptuon Research community reaches consensus.
       </p>
     </section>
 
@@ -92,9 +92,6 @@ const phases = [
         </a>
         <a href="/learn/how-it-works" class="px-5 py-2.5 bg-dfpn-surface border border-dfpn-border text-gray-400 text-sm font-medium rounded-lg hover:border-dfpn-primary/30 transition-colors">
           How It Works
-        </a>
-        <a href="/learn/tokenomics" class="px-5 py-2.5 bg-dfpn-surface border border-dfpn-border text-gray-400 text-sm font-medium rounded-lg hover:border-dfpn-primary/30 transition-colors">
-          Token Economics
         </a>
       </div>
     </section>

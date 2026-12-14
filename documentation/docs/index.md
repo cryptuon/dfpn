@@ -80,7 +80,7 @@ Every request, result, and reward is recorded on the Solana blockchain. Clients 
 
 ### Economic Incentives
 
-Staking, rewards, and slashing create a system where honest behavior is profitable and dishonesty is expensive. Workers stake DFPN tokens to participate and earn based on their measured performance.
+Staking, rewards, and slashing create a system where honest behavior is profitable and dishonesty is expensive. Workers post a slashable stake to participate and earn fees based on their measured performance. There is no DFPN token; the earlier token design has been [withdrawn](concepts/tokenomics.md).
 
 ---
 
@@ -89,4 +89,3 @@ Staking, rewards, and slashing create a system where honest behavior is profitab
 - [Getting Started](getting-started/index.md) -- choose your path and set up
 - [How It Works](concepts/how-it-works.md) -- understand the request lifecycle and consensus
 - [System Architecture](concepts/architecture.md) -- on-chain and off-chain components
-- [Token Economics](concepts/tokenomics.md) -- supply, rewards, fees, and staking

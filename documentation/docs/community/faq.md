@@ -29,7 +29,7 @@
     See [Detection Models](../concepts/detection-models.md) for details on each model's accuracy and speed.
 
 ??? question "Is DFPN live?"
-    DFPN is currently in the **Testnet Pilot** phase. The core on-chain programs and worker infrastructure are functional on devnet. Public testnet and mainnet launches are upcoming. See the [Roadmap](roadmap.md) for the full timeline.
+    No. DFPN is a research prototype: not deployed and not audited. There is no DFPN token. Whether DFPN goes to mainnet, and whether it ever has a token, is for the Cryptuon Research community to decide by consensus. See the [Roadmap](roadmap.md) and the [token design notice](../concepts/tokenomics.md).
 
 ---
 
@@ -37,8 +37,8 @@
 
 ??? question "How do I become a worker?"
     1. Install the DFPN worker client and detection models
-    2. Generate or import a Solana wallet and fund it with SOL (for transaction fees) and DFPN tokens (for staking)
-    3. Stake a minimum of **5,000 DFPN** tokens
+    2. Generate or import a Solana wallet and fund it with SOL (for transaction fees)
+    3. Post the operator stake (the bond asset and amount are design parameters, not set yet)
     4. Configure your `config.yaml` with your wallet path, supported modalities, and model paths
     5. Register your worker on-chain
     6. Start the worker process
@@ -63,9 +63,8 @@
 
     - **Accuracy** -- workers with higher accuracy scores receive a larger share of fees
     - **Volume** -- more tasks processed means more fees earned
-    - **Stake** -- higher stake increases your weight in the reward distribution
 
-    The fee split allocates **65% of each request's fee to workers**. Additionally, workers receive epoch-based rewards from the treasury based on their scoring (accuracy 50%, availability 25%, latency 15%, consistency 10%).
+    The fee split design allocates **65% of each request's fee to workers**, weighted by scoring (accuracy 50%, availability 25%, latency 15%, consistency 10%). There are no token emissions or holder returns: the earlier token design has been [withdrawn](../concepts/tokenomics.md).
 
     Actual earnings vary with network demand and competition from other workers.
 
@@ -98,26 +97,14 @@
 
 ## Tokens & Staking
 
-??? question "What is the DFPN token used for?"
-    The DFPN token serves four purposes:
-
-    1. **Staking** -- workers and model developers stake tokens as a security deposit
-    2. **Fees** -- clients pay for analysis requests in DFPN tokens
-    3. **Rewards** -- workers and model developers earn DFPN tokens for honest participation
-    4. **Governance** -- token holders vote on protocol parameters and upgrades (via Realms DAO, coming in Phase 3)
+??? question "Is there a DFPN token?"
+    No. The earlier token design for DFPN has been [withdrawn](../concepts/tokenomics.md). Whether DFPN ever has a token is for the community to decide by consensus, once it is ready for mainnet. Any token would be earned through contribution or protocol work and never sold.
 
 ??? question "How does staking work?"
-    Two roles require staking:
-
-    | Role | Minimum Stake | Purpose |
-    |------|--------------|---------|
-    | Worker | 5,000 DFPN | Guarantees honest analysis; at risk of slashing |
-    | Model Developer | 20,000 DFPN | Guarantees model quality; at risk of slashing |
-
-    Staked tokens earn a share of network rewards. When you want to withdraw, there is an **unbonding period** (~3 days at current slot times) during which your stake cannot be used and you cannot accept new tasks.
+    In the design, workers and model developers lock an operator stake (a bond) when they register. It guarantees honest analysis and model quality and can be slashed. Stake amounts are design parameters and are not set. A stake earns nothing by itself; workers earn only fees for work done. When you withdraw, there is an **unbonding period** during which your stake cannot be used and you cannot accept new tasks.
 
 ??? question "What is slashing?"
-    Slashing is an economic penalty that removes a portion of a participant's staked tokens. It discourages dishonest or negligent behavior.
+    Slashing is an economic penalty that removes a portion of a participant's stake. It discourages dishonest or negligent behavior.
 
     | Offense | Penalty |
     |---------|---------|

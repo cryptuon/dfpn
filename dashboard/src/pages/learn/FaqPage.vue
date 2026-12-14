@@ -27,7 +27,7 @@ const generalFaqs = [
 const workerFaqs = [
   {
     question: 'How do I become a worker?',
-    answer: 'Install the worker client, set up a Solana wallet, acquire at least 5,000 DFPN tokens for staking, configure your models, and register on-chain. See the Participate page for detailed steps.',
+    answer: 'Install the worker client, set up a Solana wallet, post the operator stake, configure your models, and register on-chain. See the Participate page for detailed steps.',
   },
   {
     question: 'What hardware do I need?',
@@ -35,7 +35,7 @@ const workerFaqs = [
   },
   {
     question: 'How much can I earn?',
-    answer: 'Earnings depend on task volume, accuracy, and stake weight. Workers receive 65% of request fees plus epoch-based rewards from the token emission schedule.',
+    answer: 'Earnings depend on task volume and accuracy. In the design, workers receive 65% of request fees for work done. There are no token emissions or holder returns.',
   },
   {
     question: 'What happens if I submit incorrect results?',
@@ -49,16 +49,16 @@ const workerFaqs = [
 
 const tokenFaqs = [
   {
-    question: 'What is the DFPN token used for?',
-    answer: 'DFPN is used for staking (workers and model developers), paying analysis fees, earning rewards, and participating in governance.',
+    question: 'Is there a DFPN token?',
+    answer: 'No. The earlier token design for DFPN has been withdrawn (see the Token Design notice at /learn/tokenomics). Whether DFPN ever has a token is for the community to decide by consensus, once it is ready for mainnet. Any token would be earned through contribution or protocol work and never sold.',
   },
   {
     question: 'How does staking work?',
-    answer: 'Workers must stake at least 5,000 DFPN. Model developers stake 20,000 DFPN per model version. Stakes can be slashed for bad behavior and earn rewards for good performance.',
+    answer: 'In the design, workers and model developers lock a slashable stake as a bond when they register. Amounts are not set. A stake pays no returns by itself; operators earn a share of fees for work done.',
   },
   {
     question: 'What is slashing?',
-    answer: 'Slashing removes a portion of a participant\'s staked tokens as penalty. Rates: 10% for invalid results, 1-3% for missed deadlines, 25-50% for fraud or collusion.',
+    answer: 'Slashing removes a portion of a participant\'s stake as penalty. Rates: 10% for invalid results, 1-3% for missed deadlines, 25-50% for fraud or collusion.',
   },
 ]
 

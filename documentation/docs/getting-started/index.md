@@ -13,7 +13,7 @@ Workers provide the compute power behind the network. You run GPU-equipped nodes
 **What you need:**
 
 - A machine with a modern NVIDIA GPU (RTX 3080 or better)
-- 5,000 DFPN tokens for staking
+- An operator stake (amount is a design parameter, not set yet)
 - SOL for transaction fees
 - Basic command-line experience
 
@@ -53,7 +53,7 @@ Model developers create deepfake detection algorithms and register them on the n
 **What you need:**
 
 - A trained detection model with standard output format
-- 20,000 DFPN tokens for staking (per model version)
+- A model stake per version (amount is a design parameter, not set yet)
 - A hosting location for model files (IPFS, S3, or HTTP)
 
 **What you earn:**

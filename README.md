@@ -41,7 +41,7 @@
 </td>
 <td align="center" width="33%">
 <h4>Economic Security</h4>
-<p>Workers stake DFPN tokens as commitment. Accurate work earns rewards. Fraud gets slashed. The goal is incentives that work without a trusted operator (the token is not issued yet).</p>
+<p>Workers post a stake as commitment. Accurate work earns a share of request fees. Fraud gets slashed. The goal is incentives that work without a trusted operator (no token exists, and none will be created without community consensus).</p>
 </td>
 <td align="center" width="33%">
 <h4>Open & Composable</h4>
@@ -126,9 +126,9 @@ sequenceDiagram
 
 **For GPU operators and infrastructure providers**
 
-Stake DFPN tokens, run detection models on your hardware, and earn rewards for every request you process accurately.
+Post an operator stake, run detection models on your hardware, and earn a share of fees for every request you process accurately.
 
-- Min stake: **5,000 DFPN**
+- Min stake: **design parameter, not set**
 - Hardware: RTX 3080+ GPU
 - Earn: **65% of request fees**
 
@@ -186,27 +186,13 @@ Workers can run any combination of models. Model developers can register new mod
 
 ---
 
-## Token Economics
+## Token Design (withdrawn)
 
-<table>
-<tr>
-<td width="50%">
+The earlier token design for DFPN has been withdrawn. It included allocations and sales that the Cryptuon Research community rules out. Whether DFPN ever has a token is for the community to decide by consensus, once it is ready for mainnet. Any token would be earned through contribution or protocol work and never sold, with no team, advisor or investor allocation, and the maintainer bound by the same rules as every contributor. Cryptuon Research is community-driven, with no company or legal entity behind it; a DAO will be formed as the community grows.
 
-**Total Supply:** 1,000,000,000 DFPN
+Operator stake that secures the protocol (with slashing for fraud) remains a design idea, not a source of returns for token holders. See the [notice](documentation/docs/concepts/tokenomics.md).
 
-| Allocation | Share |
-|:-----------|:-----:|
-| Network Rewards | 38% |
-| Treasury | 20% |
-| Team & Advisors | 18% |
-| Ecosystem Growth | 12% |
-| Strategic Partners | 7% |
-| Liquidity | 5% |
-
-</td>
-<td width="50%">
-
-**Fee Distribution per Request**
+**Fee Distribution per Request (design)**
 
 ```
 Workers           ██████████████████████████  65%
@@ -216,10 +202,6 @@ Insurance Pool    ██                           5%
 ```
 
 **Scoring:** Accuracy (50%) + Availability (25%) + Latency (15%) + Consistency (10%)
-
-</td>
-</tr>
-</table>
 
 ---
 
@@ -303,7 +285,7 @@ Full documentation is available at [dfpn.cryptuon.com](https://dfpn.cryptuon.com
 
 - [Getting Started](documentation/docs/getting-started/index.md) -- Setup guides for workers, clients, and model developers
 - [How It Works](documentation/docs/concepts/how-it-works.md) -- Request lifecycle, commit-reveal, consensus
-- [Tokenomics](documentation/docs/concepts/tokenomics.md) -- Supply, emissions, staking, rewards, slashing
+- [Token design (withdrawn)](documentation/docs/concepts/tokenomics.md) -- Why the earlier token design was withdrawn
 - [API Reference](documentation/docs/reference/api.md) -- REST API endpoints and response formats
 - [FAQ](documentation/docs/community/faq.md) -- Common questions answered
 - [Roadmap](ROADMAP.md) -- Vision, phased milestones, and the cheapest path to production

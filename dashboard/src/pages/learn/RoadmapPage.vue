@@ -8,7 +8,7 @@ import RoadmapTimeline from '../../components/learn/RoadmapTimeline.vue'
     <div>
       <h1 class="text-2xl font-bold text-white">Roadmap</h1>
       <p class="text-gray-400 mt-2">
-        The development timeline for the Decentralized Deepfake Detection Network, from initial research through mainnet launch and beyond.
+        The development timeline for the Decentralized Deepfake Detection Network, from initial research toward a possible mainnet, decided by community consensus.
       </p>
     </div>
 
@@ -56,10 +56,11 @@ import RoadmapTimeline from '../../components/learn/RoadmapTimeline.vue'
           },
           {
             label: 'Phase 3',
-            title: 'Mainnet Beta',
-            duration: '8-12 weeks',
+            title: 'Mainnet Beta (by community consensus)',
+            duration: 'Not scheduled',
             items: [
-              'SPL token treasury launch',
+              'Community consensus on mainnet',
+              'Community treasury (fee-funded)',
               'Governance via Realms',
               'Security audits',
               'Public beta with capped volume',
