@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1: Build the Rust indexer binary
 # ============================================================
-FROM rust:1.85-slim-bookworm AS rust-builder
+FROM rust:1.99-slim-bookworm AS rust-builder
 
 RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 
@@ -41,7 +41,7 @@ RUN cargo build --release --package dfpn-indexer
 # ============================================================
 # Stage 2: Build the Vue.js frontend
 # ============================================================
-FROM node:20-alpine AS node-builder
+FROM node:26-alpine AS node-builder
 
 WORKDIR /app
 
@@ -54,7 +54,7 @@ RUN npm run build
 # ============================================================
 # Stage 3: Runtime image
 # ============================================================
-FROM nginx:1.27-bookworm
+FROM nginx:1.29-bookworm
 
 # Install supervisord
 RUN apt-get update && apt-get install -y --no-install-recommends supervisor && rm -rf /var/lib/apt/lists/*
