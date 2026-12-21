@@ -54,6 +54,12 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 - Platform-specific bug reports
 - Real-world usage notes
 
+## Releasing
+
+1. Move the `## [Unreleased]` entries in [CHANGELOG.md](CHANGELOG.md) into a new `## [X.Y.Z] - YYYY-MM-DD` section and update the links at the bottom.
+2. Tag the release commit `vX.Y.Z` and push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+3. The `Release` workflow creates the GitHub Release with that changelog section as its notes. It fails if the section is missing.
+
 ## Code of conduct
 
 - Be respectful and constructive.
@@ -70,7 +76,7 @@ Ask in [Q&A discussions](https://github.com/cryptuon/dfpn/discussions/categories
 - Architecture or design decisions
 - Whether a feature is planned
 
-Reaching the maintainers privately: **contact@cryptuon.com**. For security reports, follow [SECURITY.md](SECURITY.md) instead.
+Reaching the maintainers privately: **contact@cryptuon.com**. Security findings go in public issues with the `security` label by default; see [SECURITY.md](SECURITY.md) for when to report privately instead.
 
 ## Pick an issue
 
