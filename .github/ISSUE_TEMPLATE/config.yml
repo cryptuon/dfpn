@@ -3,6 +3,6 @@ contact_links:
   - name: Questions and help
     url: https://github.com/cryptuon/dfpn/discussions/categories/q-a
     about: Ask how to run a worker, use the SDK or read a verdict.
-  - name: Report a security vulnerability
+  - name: Report a security finding privately
     url: https://github.com/cryptuon/dfpn/security/advisories/new
-    about: Report vulnerabilities privately. Do not open a public issue.
+    about: Security findings are public issues with the security label by default (see SECURITY.md). Use this only when a finding must stay private.
