@@ -1,179 +1,212 @@
 <p align="center">
-  <img src="assets/banner.png" alt="DFPN Banner" width="100%" />
-</p>
-
-<h1 align="center">DFPN</h1>
-<h3 align="center">A decentralized AI-verification network for synthetic media — on Solana</h3>
-
-<p align="center">
-  <a href="https://solana.com"><img src="https://img.shields.io/badge/Built%20on-Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white" alt="Solana" /></a>
-  <a href="https://www.anchor-lang.com"><img src="https://img.shields.io/badge/Anchor-0.30.1-blue?style=for-the-badge" alt="Anchor" /></a>
-  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.77+-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
-</p>
-<p align="center">
-  <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Dashboard-Vue%203-4FC08D?style=flat-square&logo=vue.js&logoColor=white" alt="Vue 3" /></a>
-  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/SDK-TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://pytorch.org"><img src="https://img.shields.io/badge/Models-PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch" /></a>
-  <a href="https://dfpn.cryptuon.com"><img src="https://img.shields.io/badge/Site-dfpn.cryptuon.com-8b5cf6?style=flat-square" alt="Site" /></a>
-  <a href="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml"><img src="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="DFPN: open deepfake detection by staked, independent workers" width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <b><a href="https://dfpn.cryptuon.com/">🌐 Site</a> · <a href="https://docs.cryptuon.com/dfpn/">📚 Docs</a> · <a href="https://github.com/cryptuon">🔬 Cryptuon Research</a></b>
+  <a href="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml"><img src="https://github.com/cryptuon/dfpn/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="#status"><img src="https://img.shields.io/badge/status-research%20prototype-orange" alt="Status: research prototype"></a>
+  <img src="https://img.shields.io/badge/token-none-lightgrey" alt="Token: none">
+  <img src="https://img.shields.io/badge/Solana-Anchor%200.30.1-9945FF?logo=solana&logoColor=white" alt="Solana, Anchor 0.30.1">
+  <a href="https://github.com/cryptuon/dfpn/issues?q=is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/cryptuon/dfpn/good%20first%20issue?label=good%20first%20issues" alt="Good first issues"></a>
+  <a href="https://github.com/cryptuon/dfpn/discussions"><img src="https://img.shields.io/github/discussions/cryptuon/dfpn" alt="Discussions"></a>
 </p>
 
-<br/>
+<p align="center">
+  <a href="https://docs.cryptuon.com/dfpn/">Docs</a> ·
+  <a href="https://dfpn.cryptuon.com/">Website</a> ·
+  <a href="https://github.com/orgs/cryptuon/projects/1">Roadmap board</a> ·
+  <a href="https://github.com/cryptuon/dfpn/discussions">Discussions</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://github.com/cryptuon/talent">Talent hub</a>
+</p>
 
-> **DFPN is a decentralized coordination layer for deepfake detection on Solana.** It connects clients who need media verified with independent node operators running their own detection models and GPU infrastructure. Economic incentives -- staking, rewards, and slashing -- ensure honest, accurate results without any central authority.
+**Prototype Solana protocol for deepfake detection: staked workers run open models and commit-reveal their verdicts.**
 
-> **In 2026 terms:** DFPN is *verifiable AI as DePIN*. Many independent operators run detection models on their own GPUs; a commit-reveal protocol stops them copying each other; outliers get slashed; and every verdict is meant to be anchored on-chain with a reconstructable audit trail. It sits at the intersection of two of the year's strongest theses — **on-chain & verifiable AI** and **decentralized physical infrastructure (DePIN)** — applied to the one AI output nobody can afford to take on trust: whether a piece of media is real. See the [**ROADMAP**](ROADMAP.md) for the phased path to mainnet and the cheapest route to production.
+DFPN is a coordination layer for deepfake and synthetic-media detection on Solana. A client submits a media hash and a
+fee; independent, staked workers run open-source detectors on their own hardware, commit a hash of their verdict,
+reveal it after the commit window closes, and the protocol aggregates a reputation-weighted verdict and splits the fee.
+It is for ML researchers with detection models, GPU operators, and platforms or newsrooms that want a verdict they can
+reconstruct rather than one vendor's black-box score. Off-the-shelf detectors score far lower on in-the-wild media than
+on academic benchmarks ([Deepfake-Eval-2024](https://arxiv.org/abs/2503.02857) reports AUC drops of 45-50%), which is
+why DFPN treats a verdict as a signal from many independent models rather than a single answer.
 
-> **Status (December 2026): research prototype, not deployed, not audited.** The Anchor programs, worker, indexer, SDK and dashboard build and have unit tests, but the end-to-end flow has not been run on a public cluster. The program IDs in `Anchor.toml` are placeholders (some collide with unrelated programs), several privileged instructions do not yet check who is calling them, and there is no DFPN token. Do not deploy this to mainnet or point it at real funds. Open problems are tracked as [issues](https://github.com/cryptuon/dfpn/issues), with [security](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Asecurity) items first, and on the [roadmap board](https://github.com/orgs/cryptuon/projects/1).
->
-> **Token:** none exists. The draft token code in this repo is not deployed and has no value. Whether DFPN ever has a token is for the community to decide by consensus; any token would be earned, never sold.
+<p align="center"><img src=".github/assets/terminal.svg" alt="Terminal session: the worker's commit-reveal unit tests passing and the dfpn-worker command list" width="860"></p>
 
-<br/>
+## Status
 
-<table>
-<tr>
-<td align="center" width="33%">
-<h4>Trustless Verification</h4>
-<p>Multiple independent workers analyze every request. Commit-reveal protocol prevents collusion. Results are aggregated into consensus verdicts on-chain.</p>
-</td>
-<td align="center" width="33%">
-<h4>Economic Security</h4>
-<p>Workers post a stake as commitment. Accurate work earns a share of request fees. Fraud gets slashed. The goal is incentives that work without a trusted operator (no token exists, and none will be created without community consensus).</p>
-</td>
-<td align="center" width="33%">
-<h4>Open & Composable</h4>
-<p>Bring your own models. Bring your own GPUs. The protocol is the coordination layer -- detection capabilities are permissionlessly provided by operators.</p>
-</td>
-</tr>
-</table>
+> **Research prototype (December 2026): not deployed, not audited.** Do not deploy this to mainnet or point it at real
+> funds.
 
----
+- **Builds and has unit tests:** the five Anchor programs (host build), the worker daemon, the indexer, the TypeScript
+  SDK and the dashboard.
+- **Not yet working end to end:** the full request, commit, reveal, finalize and reward flow has never run on a public
+  cluster, and `commit_result` / `reveal_result` currently reject real worker and model accounts
+  ([#7](https://github.com/cryptuon/dfpn/issues/7)).
+- **Open P0 security issues (access control):** anyone can drain the fee vault via `allocate_reward` + `claim_rewards`
+  ([#3](https://github.com/cryptuon/dfpn/issues/3)); anyone can slash any worker and receive the stake
+  ([#4](https://github.com/cryptuon/dfpn/issues/4)); `finalize_request` trusts unverified reveal accounts and an
+  unchecked fee vault ([#5](https://github.com/cryptuon/dfpn/issues/5)); `resolve_dispute` has no authority check
+  ([#6](https://github.com/cryptuon/dfpn/issues/6)); registry governance instructions accept any signer
+  ([#8](https://github.com/cryptuon/dfpn/issues/8)). All
+  [security issues](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Asecurity) come first.
+- **Placeholders:** program IDs in `Anchor.toml` are placeholders, and some collide with unrelated programs
+  ([#9](https://github.com/cryptuon/dfpn/issues/9)). Anchor 0.30.1 and Solana 1.18 are outdated
+  ([#10](https://github.com/cryptuon/dfpn/issues/10)).
+- **Not measured:** detector accuracy, cost and latency with these wrappers
+  ([#16](https://github.com/cryptuon/dfpn/issues/16)).
 
-## The Problem
+**Token:** none exists. The draft token code in this repo is not deployed and has no value. Whether DFPN ever has a token is for the community to decide by consensus; any token would be earned, never sold.
 
-AI-generated synthetic media is growing exponentially. Face swaps, voice clones, generated images, and manipulated videos erode trust in digital content. Centralized detection services create single points of failure, lack transparency, and concentrate power over what is deemed "real."
+## How it works
 
-**DFPN decentralizes the solution.** Independent operators run diverse detection models. Economic incentives replace trust. On-chain transparency replaces black boxes.
-
----
-
-## Why This Matters in 2026
-
-Two narratives are converging, and DFPN sits exactly where they meet:
-
-- **On-chain & verifiable AI.** As AI systems make more consequential decisions, "just trust the model" stops being acceptable. The open question of the year is *how do you verify an AI output without re-running it yourself?* DFPN's answer is economic: have many independent operators run the model, commit-reveal their results so they cannot copy each other, weight the aggregate by reputation, and slash the outliers. The verdict is not one company's opinion — it is a staked, auditable consensus.
-- **DePIN (decentralized physical infrastructure).** Detection is GPU-bound physical work. DFPN is a DePIN network whose "physical resource" is inference capacity: operators contribute real GPUs, earn DFPN for accurate work, and the network's capacity scales with whoever plugs in hardware — no central data center, no single kill switch.
-
-Deepfake detection is the ideal first application of verifiable-AI-as-DePIN because the output is a **single, checkable claim** ("manipulated / authentic / inconclusive") with real economic stakes and no privileged party who should own the answer. Newsrooms, platforms, and courts do not want a black-box score from one vendor — they want a verdict they can reconstruct and defend.
-
-DFPN is deliberately *narrow and honest*: it is not a general "AI oracle," not a takedown service, and not a claim that detection is solved. It is a coordination layer that makes decentralized detection economically sound. The phased plan — and the cheapest path to a live network — is in [**ROADMAP.md**](ROADMAP.md).
-
----
-
-## How It Works
+Requests, commitments, reveals and settlement are on-chain; media and inference stay off-chain. The participants
+below are the programs and binaries in this repo.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client
-    participant S as Solana
-    participant W1 as Worker 1
-    participant W2 as Worker 2
-    participant W3 as Worker 3
+    participant C as Client (sdk/dfpn-sdk)
+    participant M as analysis-marketplace program
+    participant W as Workers (worker/dfpn-worker)
+    participant WR as worker-registry program
+    participant R as rewards program
 
-    C->>S: Submit request + fee
-    S-->>W1: Task available
-    S-->>W2: Task available
-    S-->>W3: Task available
-    W1->>W1: Run detection model
-    W2->>W2: Run detection model
-    W3->>W3: Run detection model
-    W1->>S: Commit (hash of result)
-    W2->>S: Commit (hash of result)
-    W3->>S: Commit (hash of result)
-    Note over S: Commit window closes
-    W1->>S: Reveal result
-    W2->>S: Reveal result
-    W3->>S: Reveal result
-    S->>S: Aggregate consensus
-    S-->>C: Verdict + confidence
-    S-->>W1: Reward
-    S-->>W2: Reward
-    S-->>W3: Reward
+    W->>WR: register_worker (post stake)
+    C->>M: create_request (media hash, modalities, fee)
+    W->>M: poll for matching requests
+    W->>W: run detection models locally (models/)
+    W->>M: commit_result (sha256 of result and salt)
+    Note over M: commit window closes
+    W->>M: reveal_result (result and salt)
+    M->>M: check reveals against commitments
+    M->>M: finalize_request (reputation-weighted verdict)
+    M->>R: process_request_rewards (fee split)
+    M-->>C: verdict and confidence
 ```
 
-**Seven steps. Requests, commitments, reveals and settlement are on-chain; media and inference stay off-chain.**
+1. **Submit**: the client posts a media hash, fee and required modalities (`create_request`).
+2. **Route**: workers poll for matching requests (the [indexer](indexer/) serves a REST view of on-chain state).
+3. **Analyze**: each worker runs its models locally; DFPN never sees inference.
+4. **Commit**: workers lock in result hashes, which prevents copying.
+5. **Reveal**: results are disclosed and verified against the commitments.
+6. **Consensus**: reputation-weighted aggregation produces a verdict.
+7. **Reward**: workers and model developers are paid from the request fee (design: 65% workers, 20% model developers,
+   10% treasury, 5% insurance pool).
 
-1. **Submit** -- Client posts media hash + fee + required modalities
-2. **Route** -- Workers poll for matching requests
-3. **Analyze** -- Each worker runs their models locally (DFPN never sees inference)
-4. **Commit** -- Workers lock in result hashes (prevents copying)
-5. **Reveal** -- Results are disclosed and verified against commitments
-6. **Consensus** -- Reputation-weighted aggregation produces a verdict
-7. **Reward** -- Workers and model developers earn based on accuracy
+The `content-registry` program records media hashes and provenance claims, and `model-registry` tracks detection models.
 
----
+## Features
 
-## Participate
+| Feature | Status | Link |
+|---|---|---|
+| Anchor programs: marketplace, worker/model/content registries, rewards | 🚧 builds and unit-tested; P0 access-control fixes open | [`programs/`](programs/) |
+| Commit-reveal hashing and verification in the worker | ✅ works (unit-tested) | [`commit_reveal.rs`](worker/dfpn-worker/src/commit_reveal.rs) |
+| Worker daemon: poll, commit, reveal | 🚧 in progress | [#7](https://github.com/cryptuon/dfpn/issues/7), [#13](https://github.com/cryptuon/dfpn/issues/13) |
+| Wrappers for four open-source detectors | 🚧 in progress (weights fetched separately) | [`models/`](models/), [#15](https://github.com/cryptuon/dfpn/issues/15) |
+| Indexer REST API (Axum + Tantivy) | 🚧 in progress (event matching broken) | [#12](https://github.com/cryptuon/dfpn/issues/12) |
+| TypeScript SDK | 🚧 in progress (instruction builders wrong) | [#22](https://github.com/cryptuon/dfpn/issues/22) |
+| Vue dashboard | ✅ builds | [`dashboard/`](dashboard/) |
+| End-to-end localnet demo | 📋 planned | [#38](https://github.com/cryptuon/dfpn/issues/38) |
+| Reproducible accuracy and latency benchmark | 📋 planned | [#16](https://github.com/cryptuon/dfpn/issues/16) |
+| C2PA Content Credentials alongside detection | 📋 planned | [#17](https://github.com/cryptuon/dfpn/issues/17) |
+| Python SDK | 📋 planned | [#18](https://github.com/cryptuon/dfpn/issues/18) |
 
-<table>
-<tr>
-<td width="33%">
+## Quick start
 
-### Run a Node
+Prerequisites: **Rust 1.95.0** (pinned in CI: `solana-client` 1.18 fails to compile on newer Rust), `libudev-dev`,
+`pkg-config`, `libssl-dev`, and **Node 22 / npm 10**. These commands mirror
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml); tests need no network.
 
-**For GPU operators and infrastructure providers**
+```bash
+git clone https://github.com/cryptuon/dfpn.git
+cd dfpn
+rustup toolchain install 1.95.0 && rustup override set 1.95.0
 
-Post an operator stake, run detection models on your hardware, and earn a share of fees for every request you process accurately.
+# Rust workspace (Anchor programs built for the host, worker, indexer)
+cargo test --workspace
 
-- Min stake: **design parameter, not set**
-- Hardware: RTX 3080+ GPU
-- Earn: **65% of request fees**
+# TypeScript SDK and Anchor test sources
+npm ci
+npx tsc --noEmit -p .
+npm test -w @dfpn/sdk
 
-[Get started as a Worker &rarr;](documentation/docs/getting-started/workers.md)
+# Dashboard
+cd dashboard && npm ci && npm run build
+```
 
-</td>
-<td width="33%">
+Run the pieces locally (nothing is deployed, so a worker has no cluster to talk to yet):
 
-### Verify Media
+```bash
+# Dashboard dev server
+cd dashboard && npm install && npm run dev
 
-**For platforms, newsrooms, and applications**
+# Worker: download model weights, then start the daemon
+./scripts/setup-models.sh
+cargo run --release -p dfpn-worker -- --config config.yaml start   # config-cpu.yaml for CPU-only
 
-Submit images, videos, or audio for deepfake analysis. Get consensus verdicts from multiple independent workers with full audit trails.
+# User documentation
+cd documentation && mkdocs serve
+```
 
-- SDK: TypeScript (Python planned)
-- Cost and latency: not measured yet; set by request fee and commit/reveal windows
+Not in CI yet: `anchor build` / `anchor test` (needs the Anchor CLI and a local validator; `tests/dfpn.ts` is out of
+sync with the programs, [#11](https://github.com/cryptuon/dfpn/issues/11)), and the Python model wrappers (need
+PyTorch and downloaded weights).
 
-[Get started as a Client &rarr;](documentation/docs/getting-started/clients.md)
+## Project layout
 
-</td>
-<td width="33%">
+```text
+programs/               Anchor programs, one crate each
+  shared/               types, constants, PDA seeds, commitment helpers, CPI into rewards
+  analysis-marketplace/ requests, commit/reveal, finalize, disputes
+  worker-registry/      worker staking and reputation
+  model-registry/       model metadata and versioning
+  content-registry/     media hashes and provenance claims
+  rewards/              treasury, fee split, reward accounts, epochs
+worker/dfpn-worker/     node operator daemon (Rust, Tokio)
+indexer/                REST API indexer (Axum + Tantivy)
+sdk/dfpn-sdk/           TypeScript SDK
+models/                 Python wrappers and weight download scripts for the four detectors
+dashboard/              Vue 3 explorer
+tests/                  Anchor integration tests (mocha, need a validator)
+site/                   Astro marketing site
+docs/                   design docs (architecture, commit-reveal protocol, threat model)
+documentation/          MkDocs user documentation (docs.cryptuon.com/dfpn)
+```
 
-### Build Models
+## Why this matters in 2026
 
-**For ML researchers and algorithm developers**
+Two narratives meet here. **On-chain and verifiable AI**: as AI systems make more consequential decisions, "just trust
+the model" stops being acceptable. DFPN's answer is economic: many independent operators run the model, commit-reveal
+their results so they cannot copy each other, the aggregate is weighted by reputation, and outliers are slashed.
+**DePIN**: detection is GPU-bound physical work, and the network's capacity would scale with whoever plugs in hardware,
+earning a share of request fees, with no central data center.
 
-Register your detection models on the network. Every time a worker uses your model to process a request, you earn a share of the fee.
+Deepfake detection suits this because the output is a **single, checkable claim** ("manipulated / authentic /
+inconclusive") with real stakes and no privileged party who should own the answer. DFPN is deliberately narrow: not a
+general "AI oracle", not a takedown service, and not a claim that detection is solved. The phased plan, and the
+cheapest path to a live network, is in [ROADMAP.md](ROADMAP.md).
 
-- Stake: **20,000 DFPN** per model
-- Earn: **20% of request fees**
-- Supported: Image, Video, Audio, Face, Voice
+## Participate (design)
 
-[Get started as a Model Developer &rarr;](documentation/docs/getting-started/model-developers.md)
+- **Run a node** (GPU operators): post an operator stake (amount is a design parameter, not set), run detection models
+  on your hardware (RTX 3080+ suggested), and earn a share of fees (design: 65%) for accurate work.
+  [Worker guide](documentation/docs/getting-started/workers.md).
+- **Verify media** (platforms, newsrooms, apps): submit images, video or audio and get a verdict from multiple workers
+  with an audit trail. TypeScript SDK (Python planned). Cost and latency are not measured yet; they are set by the
+  request fee and commit/reveal windows. [Client guide](documentation/docs/getting-started/clients.md).
+- **Build models** (ML researchers): register detection models; when a worker uses your model you earn a share of the
+  fee (design: 20%). Model stake is a design parameter, not set. Supported modalities: image, video, audio, face, voice.
+  [Model developer guide](documentation/docs/getting-started/model-developers.md).
 
-</td>
-</tr>
-</table>
+## Reference
 
----
+### Detection models
 
-## Detection Models
-
-The worker ships wrappers for four open-source detectors, one per major modality. Weights are downloaded separately (`scripts/setup-models.sh`); some must be fetched by hand.
+The worker ships wrappers for four open-source detectors, one per major modality. Weights are downloaded separately
+(`scripts/setup-models.sh`); some must be fetched by hand.
 
 | Model | Modality | Architecture | Upstream benchmark |
 |:------|:---------|:-------------|:-------------------|
@@ -182,19 +215,25 @@ The worker ships wrappers for four open-source detectors, one per major modality
 | **video-ftcn** | Video Authenticity | Xception + Temporal CNN | FaceForensics++ |
 | **ssl-antispoofing** | Voice Cloning | wav2vec 2.0 / XLSR-53 | ASVspoof 2021 LA |
 
-Accuracy and latency figures for these models (see `docs/detection-models.md`) are the ones reported by the original authors on their academic benchmarks. They have not been reproduced with these wrappers, and off-the-shelf detectors score far lower on in-the-wild media: [Deepfake-Eval-2024](https://arxiv.org/abs/2503.02857) reports AUC drops of 45-50% versus those benchmarks. A reproducible evaluation harness is planned ([benchmark issues](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Abenchmark)).
+Accuracy and latency figures for these models (see `docs/detection-models.md`) are the ones reported by the original
+authors on their academic benchmarks. They have not been reproduced with these wrappers, and off-the-shelf detectors
+score far lower on in-the-wild media: [Deepfake-Eval-2024](https://arxiv.org/abs/2503.02857) reports AUC drops of
+45-50% versus those benchmarks. A reproducible evaluation harness is planned
+([benchmark issues](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Abenchmark)).
 
 Workers can run any combination of models. Model developers can register new models permissionlessly.
 
----
+### Token design (withdrawn)
 
-## Token Design (withdrawn)
+The earlier token design for DFPN has been withdrawn. It included allocations and sales that the Cryptuon Research
+community rules out. Whether DFPN ever has a token is for the community to decide by consensus, once it is ready for
+mainnet. Any token would be earned through contribution or protocol work and never sold, with no team, advisor or
+investor allocation, and the maintainer bound by the same rules as every contributor.
 
-The earlier token design for DFPN has been withdrawn. It included allocations and sales that the Cryptuon Research community rules out. Whether DFPN ever has a token is for the community to decide by consensus, once it is ready for mainnet. Any token would be earned through contribution or protocol work and never sold, with no team, advisor or investor allocation, and the maintainer bound by the same rules as every contributor. Cryptuon Research is community-driven, with no company or legal entity behind it; a DAO will be formed as the community grows.
+Operator stake that secures the protocol (with slashing for fraud) remains a design idea, not a source of returns for
+token holders. See the [notice](documentation/docs/concepts/tokenomics.md).
 
-Operator stake that secures the protocol (with slashing for fraud) remains a design idea, not a source of returns for token holders. See the [notice](documentation/docs/concepts/tokenomics.md).
-
-**Fee Distribution per Request (design)**
+**Fee distribution per request (design)**
 
 ```
 Workers           ██████████████████████████  65%
@@ -203,96 +242,49 @@ Treasury          ████                        10%
 Insurance Pool    ██                           5%
 ```
 
-**Scoring:** Accuracy (50%) + Availability (25%) + Latency (15%) + Consistency (10%)
+**Scoring (design):** Accuracy (50%) + Availability (25%) + Latency (15%) + Consistency (10%)
 
----
-
-## Architecture
+### Architecture
 
 ```mermaid
 graph TB
     subgraph Clients
-        A[Web App / SDK]
+        A["Web app / SDK (sdk/dfpn-sdk)"]
     end
 
-    subgraph Solana Programs
-        B[Content Registry]
-        C[Analysis Marketplace]
-        D[Worker Registry]
-        E[Model Registry]
-        F[Rewards & Treasury]
+    subgraph Programs["Solana programs (programs/)"]
+        B["content-registry"]
+        C["analysis-marketplace"]
+        D["worker-registry"]
+        E["model-registry"]
+        F["rewards"]
     end
 
-    subgraph Off-Chain
-        G[Worker Daemon]
-        H[Indexer API]
-        I[Storage - IPFS / Arweave / S3]
+    subgraph OffChain["Off-chain"]
+        G["Worker daemon (worker/dfpn-worker)"]
+        H["Indexer API (indexer/)"]
+        I["Media storage: IPFS / Arweave / S3"]
     end
 
     subgraph Dashboard
-        J[Vue.js SPA]
+        J["Vue SPA (dashboard/)"]
     end
 
-    A -->|Submit Request| C
-    A -->|Register Content| B
-    G -->|Poll & Process| C
-    G -->|Commit/Reveal| C
-    G -->|Fetch Media| I
-    D -->|Stake & Register| D
-    E -->|Register Models| E
-    F -->|Distribute Rewards| F
-    H -->|Index On-Chain Data| C
+    A -->|Submit request| C
+    A -->|Register content| B
+    G -->|Poll and process| C
+    G -->|Commit / reveal| C
+    G -->|Stake and register| D
+    G -->|Fetch media| I
+    C -->|Fee split| F
+    H -->|Index on-chain data| C
     H -->|Index| D
     H -->|Index| E
     J -->|Query| H
-    J -->|Wallet Connect| C
+    J -->|Wallet connect| C
 ```
 
----
-
-## Repository Structure
-
-```
-programs/               Solana smart contracts (Anchor)
-  content-registry/     Media hash and provenance storage
-  analysis-marketplace/ Request creation and result tracking
-  model-registry/       Model metadata and versioning
-  worker-registry/      Worker staking and reputation
-  rewards/              Reward distribution and treasury
-worker/                 Node operator client (Rust)
-indexer/                REST API indexer (Axum + Tantivy)
-sdk/                    TypeScript SDK
-models/                 Pre-configured detection models
-dashboard/              Vue.js web dashboard
-documentation/          MkDocs user documentation
-```
-
-## Quick Start
-
-```bash
-# Run the dashboard locally
-cd dashboard && npm install && npm run dev
-
-# Run a worker node
-./scripts/setup-models.sh
-cargo run --release -p dfpn-worker -- --config config.yaml
-
-# Build documentation
-cd documentation && mkdocs serve
-```
-
-## Documentation
-
-Full documentation is available at [dfpn.cryptuon.com](https://dfpn.cryptuon.com) and in the [`documentation/`](documentation/) directory:
-
-- [Getting Started](documentation/docs/getting-started/index.md) -- Setup guides for workers, clients, and model developers
-- [How It Works](documentation/docs/concepts/how-it-works.md) -- Request lifecycle, commit-reveal, consensus
-- [Token design (withdrawn)](documentation/docs/concepts/tokenomics.md) -- Why the earlier token design was withdrawn
-- [API Reference](documentation/docs/reference/api.md) -- REST API endpoints and response formats
-- [FAQ](documentation/docs/community/faq.md) -- Common questions answered
-- [Roadmap](ROADMAP.md) -- Vision, phased milestones, and the cheapest path to production
-
-## Technology
+### Technology
 
 | Layer | Stack |
 |:------|:------|
@@ -303,6 +295,44 @@ Full documentation is available at [dfpn.cryptuon.com](https://dfpn.cryptuon.com
 | SDK | TypeScript, @solana/web3.js |
 | Detection | Python, PyTorch, CLIP, wav2vec 2.0 |
 
+### Documentation
+
+Full documentation is at [docs.cryptuon.com/dfpn](https://docs.cryptuon.com/dfpn/) (source in
+[`documentation/`](documentation/)):
+
+- [Getting Started](documentation/docs/getting-started/index.md): setup guides for workers, clients, and model developers
+- [How It Works](documentation/docs/concepts/how-it-works.md): request lifecycle, commit-reveal, consensus
+- [Token design (withdrawn)](documentation/docs/concepts/tokenomics.md): why the earlier token design was withdrawn
+- [API Reference](documentation/docs/reference/api.md): REST API endpoints and response formats
+- [FAQ](documentation/docs/community/faq.md): common questions answered
+- [Roadmap](ROADMAP.md): vision, phased milestones, and the cheapest path to production
+- Design docs in [`docs/`](docs/): [commit-reveal protocol](docs/commit-reveal-protocol.md), [threat model](docs/threat-model.md), [Solana design](docs/solana-design.md)
+
+## Research
+
+DFPN's design comes from the whitepaper "Decentralized Deepfake Detection Blockchain Network using Dynamic Algorithm
+management" ([sarkar-dipankar/deepfake-detection-network](https://github.com/sarkar-dipankar/deepfake-detection-network)).
+A `CITATION.cff` is tracked in [#49](https://github.com/cryptuon/dfpn/issues/49).
+
+## Contributing
+
+The highest-impact work is the open security fixes, and there are also small, well-scoped worker, SDK and docs issues.
+
+- Start with an issue labelled [`good first issue`](https://github.com/cryptuon/dfpn/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+  or [`agent-ready`](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Aagent-ready)
+  (each names the files involved and has "Done when" criteria).
+- Security work: [open `security` issues](https://github.com/cryptuon/dfpn/issues?q=is%3Aissue+is%3Aopen+label%3Asecurity)
+  (see [SECURITY.md](SECURITY.md) for reporting).
+- See everything that is planned on the [roadmap board](https://github.com/orgs/cryptuon/projects/1).
+- Ask questions or propose ideas in [Discussions](https://github.com/cryptuon/dfpn/discussions).
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [AGENTS.md](AGENTS.md) for commands, layout and
+  conventions (for coding agents and humans alike).
+- Looking for a longer-term role? See the [Cryptuon talent hub](https://github.com/cryptuon/talent).
+
+Cryptuon Research is community-driven, with no company or legal entity behind it; a DAO will be formed as the community
+grows, and mainnet launches and tokens happen only by community consensus (see the
+[charter](https://github.com/cryptuon/.github/blob/main/CHARTER.md)).
+
 ## Contributors
 
 Thanks to everyone who has contributed. Pick an issue labelled [`good first issue`](https://github.com/cryptuon/dfpn/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
@@ -312,18 +342,15 @@ or browse the [roadmap board](https://github.com/orgs/cryptuon/projects/1) to jo
 
 See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/main/CONTRIBUTORS.md).
 
----
+## License
 
-<p align="center">
-  <b>DFPN</b> -- Trust, but verify. At scale.<br/>
-  <a href="LICENSE">MIT License</a>
-</p>
+[MIT](LICENSE)
 
 ---
 
 ## Part of Cryptuon Research
 
-`dfpn` is one of [20 open-source blockchain-infrastructure projects](https://www.cryptuon.com/projects) from **[Cryptuon Research](https://www.cryptuon.com)** — blockchain theory, shipped as protocols.
+`dfpn` is one of [20 open-source blockchain-infrastructure projects](https://www.cryptuon.com/projects) from **[Cryptuon Research](https://www.cryptuon.com)**: blockchain theory, shipped as protocols.
 
 **Related projects:** [SolanaLM](https://solanalm.cryptuon.com/) · [Mentat](https://mentat.cryptuon.com/) · [Njord](https://njord.cryptuon.com/)
 
