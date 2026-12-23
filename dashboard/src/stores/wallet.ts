@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, shallowRef, computed, watch } from 'vue'
 import { Connection, PublicKey } from '@solana/web3.js'
 import { useNetworkStore } from './network'
 
 export const useWalletStore = defineStore('wallet', () => {
   const networkStore = useNetworkStore()
-  const publicKey = ref<PublicKey | null>(null)
+  const publicKey = shallowRef<PublicKey | null>(null)
   const connected = ref(false)
   const connecting = ref(false)
   const walletName = ref<string | null>(null)

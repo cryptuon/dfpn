@@ -27,3 +27,14 @@ test('PROGRAM_IDS match declare_id! in the Anchor programs', () => {
     assert.strictEqual(PROGRAM_IDS[key].toBase58(), match[1], key);
   }
 });
+
+test('SDK, Anchor and SPL Token share the same PublicKey class', () => {
+  const { PublicKey } = require('@solana/web3.js');
+  const { web3 } = require('@coral-xyz/anchor');
+  const { TOKEN_PROGRAM_ID } = require('@solana/spl-token');
+  const { PROGRAM_IDS } = require('../dist');
+
+  assert.strictEqual(web3.PublicKey, PublicKey);
+  assert.ok(TOKEN_PROGRAM_ID instanceof PublicKey);
+  assert.ok(PROGRAM_IDS.rewards instanceof PublicKey);
+});
