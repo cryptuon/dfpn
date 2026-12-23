@@ -13,6 +13,7 @@ use crate::client::{AvailableTask, DfpnClient};
 use crate::commit_reveal::CommitReveal;
 use crate::config::Config;
 use crate::inference::{create_detector, AnalysisResult, Detector};
+use crate::monitoring::Monitoring;
 
 /// Maximum retry attempts for RPC operations
 const MAX_RETRIES: u32 = 3;
@@ -34,6 +35,7 @@ struct PendingReveal {
 pub struct TaskManager {
     config: Config,
     client: DfpnClient,
+    monitoring: Arc<Monitoring>,
     pending_reveals: HashMap<String, PendingReveal>,
     detectors: HashMap<String, Box<dyn Detector>>,
     model_pubkeys: HashMap<String, Pubkey>,
@@ -42,11 +44,12 @@ pub struct TaskManager {
 
 impl TaskManager {
     /// Create a new task manager
-    pub fn new(config: Config, client: DfpnClient) -> Self {
+    pub fn new(config: Config, client: DfpnClient, monitoring: Arc<Monitoring>) -> Self {
         let max_concurrent = config.worker.max_concurrent;
         Self {
             config,
             client,
+            monitoring,
             pending_reveals: HashMap::new(),
             detectors: HashMap::new(),
             model_pubkeys: HashMap::new(),
@@ -83,6 +86,9 @@ impl TaskManager {
     pub async fn run(&mut self) -> Result<()> {
         // Initialize detectors
         self.init_detectors()?;
+        self.monitoring
+            .models_loaded
+            .set(self.detectors.len() as i64);
 
         let poll_interval = Duration::from_millis(self.config.worker.poll_interval_ms);
 
@@ -104,11 +110,15 @@ impl TaskManager {
                 // Poll for new tasks
                 match self.poll_tasks().await {
                     Ok(tasks) => {
+                        self.monitoring.poll_succeeded();
                         for task in tasks.into_iter().take(available_permits) {
-                            // Clone references for spawned task
                             let request_id = task.request_id.clone();
 
-                            if let Err(e) = self.process_task(task).await {
+                            self.monitoring.tasks_in_progress.inc();
+                            let result = self.process_task(task).await;
+                            self.monitoring.tasks_in_progress.dec();
+                            if let Err(e) = result {
+                                self.monitoring.failed.inc();
                                 error!("Failed to process task {}: {}", request_id, e);
                             }
                         }
@@ -142,6 +152,7 @@ impl TaskManager {
                 "Task {} commit deadline has passed, skipping",
                 task.request_id
             );
+            self.monitoring.skipped.inc();
             return Ok(());
         }
 
@@ -166,7 +177,14 @@ impl TaskManager {
             .get(&model_id)
             .ok_or_else(|| anyhow::anyhow!("Model {} not found", model_id))?;
 
-        let result = detector.analyze(&media_path).await?;
+        let timer = self
+            .monitoring
+            .inference
+            .with_label_values(&[&model_id])
+            .start_timer();
+        let result = detector.analyze(&media_path).await;
+        timer.observe_duration();
+        let result = result?;
 
         info!(
             "Inference complete for {}: verdict={:?}, confidence={}",
@@ -185,7 +203,12 @@ impl TaskManager {
         // 6. Submit commit with retry
         let request_pubkey = task.request_id.parse()?;
         retry_async(
-            || async { self.client.submit_commit(&request_pubkey, commitment).await },
+            || async {
+                self.client
+                    .submit_commit(&request_pubkey, commitment)
+                    .await
+                    .inspect_err(|_| self.monitoring.commit_failures.inc())
+            },
             MAX_RETRIES,
             "submit_commit",
         )
@@ -206,8 +229,15 @@ impl TaskManager {
             },
         );
 
-        // 8. Cleanup media file
-        self.cleanup_media(&media_path)?;
+        self.monitoring.committed.inc();
+        self.monitoring
+            .pending_reveals
+            .set(self.pending_reveals.len() as i64);
+
+        // Cleanup errors do not change the submitted commitment.
+        if let Err(e) = self.cleanup_media(&media_path) {
+            warn!("Failed to clean up {:?}: {}", media_path, e);
+        }
 
         Ok(())
     }
@@ -227,6 +257,7 @@ impl TaskManager {
                 let request_pubkey: Pubkey = match request_id.parse() {
                     Ok(pk) => pk,
                     Err(e) => {
+                        self.monitoring.failed.inc();
                         error!("Invalid request pubkey {}: {}", request_id, e);
                         to_remove.push(request_id.clone());
                         continue;
@@ -246,12 +277,15 @@ impl TaskManager {
                     .await
                 {
                     Ok(_) => {
+                        self.monitoring.revealed.inc();
                         info!("Successfully revealed result for {}", request_id);
                         to_remove.push(request_id.clone());
                     }
                     Err(e) => {
+                        self.monitoring.reveal_failures.inc();
                         let new_retry_count = pending.retry_count + 1;
                         if new_retry_count >= MAX_RETRIES {
+                            self.monitoring.failed.inc();
                             error!(
                                 "Failed to reveal for {} after {} attempts: {}",
                                 request_id, MAX_RETRIES, e
@@ -280,6 +314,9 @@ impl TaskManager {
         for request_id in to_remove {
             self.pending_reveals.remove(&request_id);
         }
+        self.monitoring
+            .pending_reveals
+            .set(self.pending_reveals.len() as i64);
 
         Ok(())
     }

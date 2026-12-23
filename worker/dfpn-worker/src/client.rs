@@ -60,6 +60,7 @@ pub enum WorkerStatusEnum {
 /// Available task from the marketplace
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AvailableTask {
+    #[serde(alias = "id")]
     pub request_id: String,
     pub content_hash: String, // Hex-encoded hash from indexer
     pub storage_uri: String,
@@ -290,27 +291,14 @@ impl DfpnClient {
 
     /// Get available tasks matching worker's modalities
     pub async fn get_available_tasks(&self, limit: usize) -> Result<Vec<AvailableTask>> {
-        // Query indexer for open requests
-        if !self.config.indexer_url.is_empty() {
-            let modalities_param = self.config.worker.modalities.join(",");
-            let url = format!(
-                "{}/requests?status=Open&modalities={}&limit={}",
-                self.config.indexer_url,
-                modalities_param,
-                limit
-            );
-
-            let response = reqwest::get(&url).await;
-            if let Ok(resp) = response {
-                if let Ok(tasks) = resp.json::<Vec<AvailableTask>>().await {
-                    return Ok(tasks);
-                }
-            }
-        }
-
-        // Fallback: return empty (would need getProgramAccounts for direct query)
-        tracing::debug!("No indexer available or no tasks found");
-        Ok(vec![])
+        // Only a valid indexer response counts as a successful poll for health checks.
+        anyhow::ensure!(!self.config.indexer_url.is_empty(), "No indexer configured");
+        let modalities = crate::parse_modalities(&self.config.worker.modalities.join(","))?;
+        let url = format!(
+            "{}/requests?status=Open&modalities={}&limit={}",
+            self.config.indexer_url, modalities, limit
+        );
+        Ok(reqwest::get(url).await?.error_for_status()?.json().await?)
     }
 
     /// Get pending rewards for this worker
@@ -604,6 +592,47 @@ impl DfpnClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn monitoring_distinguishes_indexer_errors_from_successful_polls() {
+        use axum::{extract::Query, http::StatusCode, routing::get, Json, Router};
+        use std::collections::HashMap;
+
+        let app = Router::new().route(
+            "/requests",
+            get(|Query(params): Query<HashMap<String, String>>| async move {
+                assert_eq!(params["modalities"], "1");
+                match params["limit"].as_str() {
+                    "1" => Ok(Json(serde_json::json!([{
+                        "id": "task", "storage_uri": "", "content_hash": "", "modalities": 1,
+                        "fee_amount": 1, "deadline": 10, "commit_deadline": 5
+                    }]))),
+                    "2" => Ok(Json(serde_json::json!([]))),
+                    _ => Err((StatusCode::SERVICE_UNAVAILABLE, "[]")),
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = DfpnClient {
+            config: Config {
+                indexer_url: format!("http://{}", listener.local_addr().unwrap()),
+                ..Config::default()
+            },
+            rpc_client: RpcClient::new_mock("succeeds"),
+            wallet: Keypair::new(),
+            worker_registry_id: Pubkey::default(),
+            marketplace_id: Pubkey::default(),
+            rewards_id: Pubkey::default(),
+        };
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        assert_eq!(
+            client.get_available_tasks(1).await.unwrap()[0].request_id,
+            "task"
+        );
+        assert!(client.get_available_tasks(2).await.unwrap().is_empty());
+        assert!(client.get_available_tasks(3).await.is_err());
+        server.abort();
+    }
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()

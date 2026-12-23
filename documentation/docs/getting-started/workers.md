@@ -210,8 +210,25 @@ dfpn-worker --config config-worker.yaml tasks --limit 25
 dfpn-worker --config config-worker.yaml rewards
 ```
 
-!!! info "Health and metrics ports are reserved"
-    The configuration accepts `monitoring.metrics_port` (default `9090`) and `monitoring.health_port` (default `8080`). These values are reserved for a Prometheus/health HTTP server that is on the roadmap but not yet wired up in the worker binary -- so don't expect the ports to respond today. Track the [Roadmap](../community/roadmap.md) for progress.
+### Health and Prometheus Metrics
+
+The worker binds both endpoints to `127.0.0.1`. Set `monitoring.health_port` and `monitoring.metrics_port` to change the default ports shown below.
+
+```bash
+curl http://localhost:8080/health
+# {"status":"healthy","tasks_in_progress":1,"pending_reveals":2,"models_loaded":3}
+curl http://localhost:9090/metrics
+```
+
+Health returns HTTP 200 after a successful indexer poll, including an empty result. It returns HTTP 503 with `status` set to `unhealthy` before the first success or when the last success is older than three `worker.poll_interval_ms` intervals. Metrics remain available in either state.
+
+| Prometheus metric | Meaning |
+| --- | --- |
+| `dfpn_tasks_total{status="..."}` | Counts `committed`, `revealed`, `skipped` (expired), and `failed` outcomes. A task can count as both committed and revealed. |
+| `dfpn_inference_duration_seconds{model="..."}` | Histogram of inference time per model, including failed runs. |
+| `dfpn_commit_failures_total` | Failed commit attempts, including retries. |
+| `dfpn_reveal_failures_total` | Failed reveal attempts, including retries. |
+| `dfpn_pending_reveals` | Current number of commitments awaiting reveal. |
 
 ---
 

@@ -314,25 +314,25 @@ dfpn-node rewards
 dfpn-node reputation
 ```
 
-#### Prometheus Metrics
+#### Health and Prometheus Metrics
 
-The worker exposes metrics at `http://localhost:9090/metrics`:
-
-```
-dfpn_tasks_total{status="completed|failed|timeout"}
-dfpn_task_duration_seconds
-dfpn_inference_duration_seconds{model="..."}
-dfpn_rewards_earned_total
-dfpn_reputation_score
-dfpn_stake_balance
-```
-
-#### Health Endpoint
+The worker binds both endpoints to `127.0.0.1`. Set `monitoring.health_port` and `monitoring.metrics_port` to change the default ports shown below.
 
 ```bash
 curl http://localhost:8080/health
-# {"status": "healthy", "tasks_in_progress": 2, "models_loaded": 3}
+# {"status":"healthy","tasks_in_progress":1,"pending_reveals":2,"models_loaded":3}
+curl http://localhost:9090/metrics
 ```
+
+Health returns HTTP 200 after a successful indexer poll, including an empty result. It returns HTTP 503 with `status` set to `unhealthy` before the first success or when the last success is older than three `worker.poll_interval_ms` intervals. Metrics remain available in either state.
+
+| Prometheus metric | Meaning |
+| --- | --- |
+| `dfpn_tasks_total{status="..."}` | Counts `committed`, `revealed`, `skipped` (expired), and `failed` outcomes. A task can count as both committed and revealed. |
+| `dfpn_inference_duration_seconds{model="..."}` | Histogram of inference time per model, including failed runs. |
+| `dfpn_commit_failures_total` | Failed commit attempts, including retries. |
+| `dfpn_reveal_failures_total` | Failed reveal attempts, including retries. |
+| `dfpn_pending_reveals` | Current number of commitments awaiting reveal. |
 
 ### Updating Models
 
