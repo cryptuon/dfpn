@@ -82,6 +82,9 @@ pub struct InferenceConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StorageConfig {
+    /// Persistent directory for private pending reveals
+    #[serde(default = "default_state_dir")]
+    pub state_dir: String,
     /// Temporary directory for media files
     pub temp_dir: String,
     /// Maximum file size in MB
@@ -142,6 +145,7 @@ impl Default for Config {
                 precision: "fp32".to_string(),
             },
             storage: StorageConfig {
+                state_dir: default_state_dir(),
                 temp_dir: "/tmp/dfpn".to_string(),
                 max_file_size_mb: 500,
                 cleanup_after_seconds: 3600,
@@ -152,4 +156,8 @@ impl Default for Config {
             },
         }
     }
+}
+
+fn default_state_dir() -> String {
+    "~/.local/state/dfpn".to_string()
 }

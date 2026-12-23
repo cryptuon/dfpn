@@ -12,7 +12,7 @@ use tracing::{debug, error, info, warn};
 use crate::client::{AvailableTask, DfpnClient};
 use crate::commit_reveal::CommitReveal;
 use crate::config::Config;
-use crate::inference::{create_detector, AnalysisResult, Detector};
+use crate::inference::{create_detector, Detector};
 
 /// Maximum retry attempts for RPC operations
 const MAX_RETRIES: u32 = 3;
@@ -20,21 +20,15 @@ const MAX_RETRIES: u32 = 3;
 /// Base delay for exponential backoff (in milliseconds)
 const BASE_RETRY_DELAY_MS: u64 = 1000;
 
-/// Pending reveal data
-struct PendingReveal {
-    result: AnalysisResult,
-    salt: [u8; 16],
-    commit_deadline: i64,
-    model_id: String,
-    model_pubkey: Pubkey,
-    retry_count: u32,
-}
+mod media;
+mod reveals;
+use reveals::{PendingReveal, RevealStore};
 
 /// Task manager handles polling, execution, and submission
 pub struct TaskManager {
     config: Config,
     client: DfpnClient,
-    pending_reveals: HashMap<String, PendingReveal>,
+    pending_reveals: RevealStore,
     detectors: HashMap<String, Box<dyn Detector>>,
     model_pubkeys: HashMap<String, Pubkey>,
     semaphore: Arc<Semaphore>,
@@ -42,16 +36,21 @@ pub struct TaskManager {
 
 impl TaskManager {
     /// Create a new task manager
-    pub fn new(config: Config, client: DfpnClient) -> Self {
+    pub fn new(config: Config, client: DfpnClient) -> Result<Self> {
+        let state_dir =
+            std::path::PathBuf::from(shellexpand::tilde(&config.storage.state_dir).as_ref())
+                .join(format!("{:?}", config.network))
+                .join(client.pubkey().to_string());
+        let pending_reveals = RevealStore::open(state_dir)?;
         let max_concurrent = config.worker.max_concurrent;
-        Self {
+        Ok(Self {
             config,
             client,
-            pending_reveals: HashMap::new(),
+            pending_reveals,
             detectors: HashMap::new(),
             model_pubkeys: HashMap::new(),
             semaphore: Arc::new(Semaphore::new(max_concurrent)),
-        }
+        })
     }
 
     /// Initialize detectors and model pubkeys from configuration
@@ -132,6 +131,10 @@ impl TaskManager {
 
     /// Process a single task with retry logic
     async fn process_task(&mut self, task: AvailableTask) -> Result<()> {
+        let request_pubkey = task.request_id.parse()?;
+        if self.pending_reveals.contains(&request_pubkey) {
+            return Ok(());
+        }
         let _permit = self.semaphore.acquire().await?;
         info!("Processing task: {}", task.request_id);
 
@@ -146,10 +149,10 @@ impl TaskManager {
         }
 
         // 1. Fetch media from storage URI with retry
-        let media_path = retry_async(
-            || self.fetch_media(&task),
-            MAX_RETRIES,
-            "fetch_media",
+        let media_path = media::download(
+            &task.storage_uri,
+            &self.config.storage,
+            Duration::from_secs(self.config.worker.task_timeout),
         )
         .await?;
 
@@ -179,11 +182,22 @@ impl TaskManager {
             &result,
             &salt,
             &self.client.pubkey(),
-            &task.request_id.parse()?,
+            &request_pubkey,
         );
 
-        // 6. Submit commit with retry
-        let request_pubkey = task.request_id.parse()?;
+        // Persist before sending. A failed RPC may still have landed on chain.
+        self.pending_reveals.save(
+            request_pubkey,
+            PendingReveal {
+                result,
+                salt,
+                commit_deadline: task.commit_deadline,
+                deadline: task.deadline,
+                model_id,
+                model_pubkey,
+            },
+        )?;
+
         retry_async(
             || async { self.client.submit_commit(&request_pubkey, commitment).await },
             MAX_RETRIES,
@@ -193,141 +207,35 @@ impl TaskManager {
 
         info!("Commit submitted for task {}", task.request_id);
 
-        // 7. Store for reveal phase
-        self.pending_reveals.insert(
-            task.request_id.clone(),
-            PendingReveal {
-                result,
-                salt,
-                commit_deadline: task.commit_deadline,
-                model_id,
-                model_pubkey,
-                retry_count: 0,
-            },
-        );
-
-        // 8. Cleanup media file
-        self.cleanup_media(&media_path)?;
-
         Ok(())
     }
 
-    /// Process reveals for committed tasks past commit deadline
+    /// Retry on each poll until the reveal succeeds or the window closes.
     async fn process_pending_reveals(&mut self) -> Result<()> {
-        let current_time = get_current_timestamp()?;
-
-        let mut to_remove = Vec::new();
-        let mut failed_reveals: Vec<(String, u32)> = Vec::new();
-
-        for (request_id, pending) in &self.pending_reveals {
-            // Only reveal after commit window closes
-            if current_time >= pending.commit_deadline {
-                debug!("Revealing result for request {}", request_id);
-
-                let request_pubkey: Pubkey = match request_id.parse() {
-                    Ok(pk) => pk,
-                    Err(e) => {
-                        error!("Invalid request pubkey {}: {}", request_id, e);
-                        to_remove.push(request_id.clone());
-                        continue;
-                    }
-                };
-
-                match self
-                    .client
+        let client = &self.client;
+        self.pending_reveals
+            .process_due(get_current_timestamp()?, async |id, pending| {
+                client
                     .submit_reveal(
-                        &request_pubkey,
+                        id,
                         pending.result.verdict as u8,
                         pending.result.confidence,
                         pending.result.detections_hash,
                         pending.salt,
                         &pending.model_pubkey,
                     )
-                    .await
-                {
-                    Ok(_) => {
-                        info!("Successfully revealed result for {}", request_id);
-                        to_remove.push(request_id.clone());
-                    }
-                    Err(e) => {
-                        let new_retry_count = pending.retry_count + 1;
-                        if new_retry_count >= MAX_RETRIES {
-                            error!(
-                                "Failed to reveal for {} after {} attempts: {}",
-                                request_id, MAX_RETRIES, e
-                            );
-                            to_remove.push(request_id.clone());
-                        } else {
-                            warn!(
-                                "Reveal failed for {} (attempt {}/{}): {}",
-                                request_id, new_retry_count, MAX_RETRIES, e
-                            );
-                            failed_reveals.push((request_id.clone(), new_retry_count));
-                        }
-                    }
-                }
-            }
-        }
-
-        // Update retry counts for failed reveals
-        for (request_id, retry_count) in failed_reveals {
-            if let Some(pending) = self.pending_reveals.get_mut(&request_id) {
-                pending.retry_count = retry_count;
-            }
-        }
-
-        // Remove completed or failed reveals
-        for request_id in to_remove {
-            self.pending_reveals.remove(&request_id);
-        }
-
-        Ok(())
-    }
-
-    /// Fetch media from storage URI
-    async fn fetch_media(&self, task: &AvailableTask) -> Result<std::path::PathBuf> {
-        let temp_dir = std::path::Path::new(&self.config.storage.temp_dir);
-        std::fs::create_dir_all(temp_dir)?;
-
-        let file_name = format!("{}.media", task.request_id);
-        let file_path = temp_dir.join(&file_name);
-
-        // Download media
-        let response = reqwest::get(&task.storage_uri).await?;
-
-        if !response.status().is_success() {
-            anyhow::bail!("Failed to fetch media: HTTP {}", response.status());
-        }
-
-        let bytes = response.bytes().await?;
-
-        // Check file size
-        let size_mb = bytes.len() as u64 / (1024 * 1024);
-        if size_mb > self.config.storage.max_file_size_mb {
-            anyhow::bail!(
-                "File size {} MB exceeds maximum {} MB",
-                size_mb,
-                self.config.storage.max_file_size_mb
-            );
-        }
-
-        std::fs::write(&file_path, bytes)?;
-        debug!("Downloaded media to {:?} ({} bytes)", file_path, size_mb);
-
-        Ok(file_path)
+                    .await?;
+                Ok(())
+            })
+            .await
     }
 
     /// Verify content hash matches
-    fn verify_content_hash(
-        &self,
-        path: &std::path::Path,
-        expected_hash: &[u8; 32],
-    ) -> Result<()> {
+    fn verify_content_hash(&self, path: &std::path::Path, expected_hash: &[u8; 32]) -> Result<()> {
         use sha2::{Digest, Sha256};
 
-        let data = std::fs::read(path)?;
         let mut hasher = Sha256::new();
-        hasher.update(&data);
+        std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
         let computed_hash: [u8; 32] = hasher.finalize().into();
 
         if &computed_hash != expected_hash {
@@ -353,15 +261,6 @@ impl TaskManager {
 
         anyhow::bail!("No model found for modalities {}", modalities)
     }
-
-    /// Cleanup media file after processing
-    fn cleanup_media(&self, path: &std::path::Path) -> Result<()> {
-        if path.exists() {
-            std::fs::remove_file(path)?;
-            debug!("Cleaned up media file: {:?}", path);
-        }
-        Ok(())
-    }
 }
 
 /// Get current Unix timestamp
@@ -372,11 +271,7 @@ fn get_current_timestamp() -> Result<i64> {
 }
 
 /// Retry an async operation with exponential backoff
-async fn retry_async<F, Fut, T>(
-    operation: F,
-    max_retries: u32,
-    operation_name: &str,
-) -> Result<T>
+async fn retry_async<F, Fut, T>(operation: F, max_retries: u32, operation_name: &str) -> Result<T>
 where
     F: Fn() -> Fut,
     Fut: std::future::Future<Output = Result<T>>,
@@ -402,7 +297,9 @@ where
         }
     }
 
-    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("{} failed after {} retries", operation_name, max_retries)))
+    Err(last_error.unwrap_or_else(|| {
+        anyhow::anyhow!("{} failed after {} retries", operation_name, max_retries)
+    }))
 }
 
 /// Encode bytes as hex string

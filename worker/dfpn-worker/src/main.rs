@@ -145,7 +145,7 @@ async fn start_worker(config: Config) -> Result<()> {
     let client = client::DfpnClient::new(&config)?;
 
     // Main worker loop
-    let mut task_manager = task::TaskManager::new(config.clone(), client);
+    let mut task_manager = task::TaskManager::new(config, client)?;
     task_manager.run().await?;
 
     Ok(())
