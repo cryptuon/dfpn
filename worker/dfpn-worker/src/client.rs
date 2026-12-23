@@ -2,7 +2,7 @@
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
-use solana_client::rpc_client::RpcClient;
+use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::{
     commitment_config::CommitmentConfig,
     instruction::{AccountMeta, Instruction},
@@ -153,10 +153,8 @@ pub struct DfpnClient {
 impl DfpnClient {
     /// Create a new DFPN client
     pub fn new(config: &Config) -> Result<Self> {
-        let rpc_client = RpcClient::new_with_commitment(
-            config.rpc_url.clone(),
-            CommitmentConfig::confirmed(),
-        );
+        let rpc_client =
+            RpcClient::new_with_commitment(config.rpc_url.clone(), CommitmentConfig::confirmed());
 
         // Load wallet
         let wallet_path = shellexpand::tilde(&config.wallet_path).to_string();
@@ -185,10 +183,7 @@ impl DfpnClient {
 
     /// Derive worker PDA
     pub fn derive_worker_pda(&self, operator: &Pubkey) -> (Pubkey, u8) {
-        Pubkey::find_program_address(
-            &[SEED_WORKER, operator.as_ref()],
-            &self.worker_registry_id,
-        )
+        Pubkey::find_program_address(&[SEED_WORKER, operator.as_ref()], &self.worker_registry_id)
     }
 
     /// Derive commit PDA
@@ -209,10 +204,7 @@ impl DfpnClient {
 
     /// Derive reward PDA
     pub fn derive_reward_pda(&self, claimant: &Pubkey) -> (Pubkey, u8) {
-        Pubkey::find_program_address(
-            &[SEED_REWARD, claimant.as_ref()],
-            &self.rewards_id,
-        )
+        Pubkey::find_program_address(&[SEED_REWARD, claimant.as_ref()], &self.rewards_id)
     }
 
     /// Register as a new worker
@@ -233,8 +225,8 @@ impl DfpnClient {
         data.extend_from_slice(&stake.to_le_bytes());
 
         let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),          // operator (signer)
-            AccountMeta::new(worker_pda, false),            // worker_account
+            AccountMeta::new(self.pubkey(), true), // operator (signer)
+            AccountMeta::new(worker_pda, false),   // worker_account
             AccountMeta::new_readonly(system_program::id(), false),
         ];
 
@@ -244,7 +236,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -252,7 +244,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         tracing::info!("Worker registered: {}", signature);
 
         Ok(signature.to_string())
@@ -262,7 +254,10 @@ impl DfpnClient {
     pub async fn get_worker_status(&self) -> Result<WorkerStatus> {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
 
-        let account = self.rpc_client.get_account(&worker_pda)
+        let account = self
+            .rpc_client
+            .get_account(&worker_pda)
+            .await
             .map_err(|e| anyhow!("Failed to fetch worker account: {}", e))?;
 
         // Deserialize using Borsh
@@ -295,9 +290,7 @@ impl DfpnClient {
             let modalities_param = self.config.worker.modalities.join(",");
             let url = format!(
                 "{}/requests?status=Open&modalities={}&limit={}",
-                self.config.indexer_url,
-                modalities_param,
-                limit
+                self.config.indexer_url, modalities_param, limit
             );
 
             let response = reqwest::get(&url).await;
@@ -317,7 +310,7 @@ impl DfpnClient {
     pub async fn get_pending_rewards(&self) -> Result<PendingRewards> {
         let (reward_pda, _) = self.derive_reward_pda(&self.pubkey());
 
-        match self.rpc_client.get_account(&reward_pda) {
+        match self.rpc_client.get_account(&reward_pda).await {
             Ok(account) => {
                 let reward_data: RewardAccountData = decode_account(&account.data)
                     .map_err(|e| anyhow!("Failed to deserialize reward account: {}", e))?;
@@ -352,7 +345,7 @@ impl DfpnClient {
         let accounts = vec![
             AccountMeta::new_readonly(self.pubkey(), true), // claimant
             AccountMeta::new(reward_pda, false),            // reward_account
-            // Additional accounts would be needed (treasury, destination, etc.)
+                                                            // Additional accounts would be needed (treasury, destination, etc.)
         ];
 
         let instruction = Instruction {
@@ -361,7 +354,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -369,7 +362,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         tracing::info!("Rewards claimed: {}", signature);
 
         Ok(rewards.pending)
@@ -413,7 +406,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -421,7 +414,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         Ok(signature.to_string())
     }
 
@@ -444,7 +437,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -452,7 +445,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         Ok(signature.to_string())
     }
 
@@ -474,7 +467,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -482,7 +475,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         tracing::info!("Stake withdrawn: {}", signature);
 
         // Would need to track actual amount
@@ -490,11 +483,7 @@ impl DfpnClient {
     }
 
     /// Submit a commit for a request
-    pub async fn submit_commit(
-        &self,
-        request: &Pubkey,
-        commitment: [u8; 32],
-    ) -> Result<String> {
+    pub async fn submit_commit(&self, request: &Pubkey, commitment: [u8; 32]) -> Result<String> {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
         let (commit_pda, _) = self.derive_commit_pda(request, &self.pubkey());
 
@@ -504,10 +493,10 @@ impl DfpnClient {
         data.extend_from_slice(&commitment);
 
         let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),     // operator
-            AccountMeta::new(*request, false),          // request_account
+            AccountMeta::new(self.pubkey(), true),        // operator
+            AccountMeta::new(*request, false),            // request_account
             AccountMeta::new_readonly(worker_pda, false), // worker_account
-            AccountMeta::new(commit_pda, false),        // commit_account
+            AccountMeta::new(commit_pda, false),          // commit_account
             AccountMeta::new_readonly(system_program::id(), false),
         ];
 
@@ -517,7 +506,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -525,7 +514,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         tracing::info!("Commit submitted: {}", signature);
 
         Ok(signature.to_string())
@@ -553,11 +542,11 @@ impl DfpnClient {
         data.extend_from_slice(&salt);
 
         let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),     // operator
-            AccountMeta::new(*request, false),          // request_account
-            AccountMeta::new(commit_pda, false),        // commit_account
-            AccountMeta::new(reveal_pda, false),        // reveal_account
-            AccountMeta::new_readonly(*model, false),   // model_account
+            AccountMeta::new(self.pubkey(), true),    // operator
+            AccountMeta::new(*request, false),        // request_account
+            AccountMeta::new(commit_pda, false),      // commit_account
+            AccountMeta::new(reveal_pda, false),      // reveal_account
+            AccountMeta::new_readonly(*model, false), // model_account
             AccountMeta::new_readonly(system_program::id(), false),
         ];
 
@@ -567,7 +556,7 @@ impl DfpnClient {
             data,
         };
 
-        let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
+        let recent_blockhash = self.rpc_client.get_latest_blockhash().await?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
             Some(&self.pubkey()),
@@ -575,7 +564,7 @@ impl DfpnClient {
             recent_blockhash,
         );
 
-        let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
+        let signature = self.rpc_client.send_and_confirm_transaction(&tx).await?;
         tracing::info!("Reveal submitted: {}", signature);
 
         Ok(signature.to_string())
@@ -588,16 +577,18 @@ impl DfpnClient {
 
     /// Get current slot
     pub async fn get_slot(&self) -> Result<u64> {
-        Ok(self.rpc_client.get_slot()?)
+        Ok(self.rpc_client.get_slot().await?)
     }
 
-    /// Get current timestamp (approximation based on slot)
+    /// Read the same clock as the marketplace program.
     pub async fn get_timestamp(&self) -> Result<i64> {
-        // For simplicity, just use current system time
-        // In production, would parse clock sysvar for exact on-chain time
-        Ok(std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)?
-            .as_secs() as i64)
+        let account = self
+            .rpc_client
+            .get_account(&solana_sdk::sysvar::clock::id())
+            .await?;
+        let clock: solana_sdk::clock::Clock = solana_sdk::account::from_account(&account)
+            .ok_or_else(|| anyhow!("Invalid Clock sysvar"))?;
+        Ok(clock.unix_timestamp)
     }
 }
 
@@ -628,7 +619,10 @@ mod tests {
 
     #[test]
     fn worker_registry_id_matches_program() {
-        assert_eq!(WORKER_REGISTRY_ID, "HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L");
+        assert_eq!(
+            WORKER_REGISTRY_ID,
+            "HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L"
+        );
     }
 
     fn worker_account_bytes(status: &[u8]) -> Vec<u8> {

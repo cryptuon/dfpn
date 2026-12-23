@@ -5,9 +5,10 @@ use solana_sdk::pubkey::Pubkey;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 use tokio::time::sleep;
-use tracing::{debug, error, info, warn};
+use tokio::time::{interval, timeout};
+use tracing::{error, info, warn};
 
 use crate::client::{AvailableTask, DfpnClient};
 use crate::commit_reveal::CommitReveal;
@@ -25,32 +26,65 @@ struct PendingReveal {
     result: AnalysisResult,
     salt: [u8; 16],
     commit_deadline: i64,
-    model_id: String,
+    deadline: i64,
     model_pubkey: Pubkey,
     retry_count: u32,
+}
+
+#[async_trait::async_trait]
+trait TaskClient: Send + Sync {
+    fn pubkey(&self) -> Pubkey;
+    async fn now(&self) -> Result<i64>;
+    async fn poll(&self, limit: usize) -> Result<Vec<AvailableTask>>;
+    async fn commit(&self, request: &Pubkey, commitment: [u8; 32]) -> Result<()>;
+    async fn reveal(&self, request: &Pubkey, pending: &PendingReveal) -> Result<()>;
+}
+
+#[async_trait::async_trait]
+impl TaskClient for DfpnClient {
+    fn pubkey(&self) -> Pubkey {
+        self.pubkey()
+    }
+    async fn now(&self) -> Result<i64> {
+        self.get_timestamp().await
+    }
+    async fn poll(&self, limit: usize) -> Result<Vec<AvailableTask>> {
+        self.get_available_tasks(limit).await
+    }
+    async fn commit(&self, request: &Pubkey, commitment: [u8; 32]) -> Result<()> {
+        self.submit_commit(request, commitment).await?;
+        Ok(())
+    }
+    async fn reveal(&self, request: &Pubkey, pending: &PendingReveal) -> Result<()> {
+        self.submit_reveal(
+            request,
+            pending.result.verdict as u8,
+            pending.result.confidence,
+            pending.result.detections_hash,
+            pending.salt,
+            &pending.model_pubkey,
+        )
+        .await?;
+        Ok(())
+    }
 }
 
 /// Task manager handles polling, execution, and submission
 pub struct TaskManager {
     config: Config,
-    client: DfpnClient,
-    pending_reveals: HashMap<String, PendingReveal>,
-    detectors: HashMap<String, Box<dyn Detector>>,
+    client: Arc<dyn TaskClient>,
+    detectors: HashMap<String, Arc<dyn Detector>>,
     model_pubkeys: HashMap<String, Pubkey>,
-    semaphore: Arc<Semaphore>,
 }
 
 impl TaskManager {
     /// Create a new task manager
     pub fn new(config: Config, client: DfpnClient) -> Self {
-        let max_concurrent = config.worker.max_concurrent;
         Self {
             config,
-            client,
-            pending_reveals: HashMap::new(),
+            client: Arc::new(client),
             detectors: HashMap::new(),
             model_pubkeys: HashMap::new(),
-            semaphore: Arc::new(Semaphore::new(max_concurrent)),
         }
     }
 
@@ -59,7 +93,8 @@ impl TaskManager {
         for model_config in &self.config.models {
             // Create detector
             let detector = create_detector(&self.config, &model_config.id)?;
-            self.detectors.insert(model_config.id.clone(), detector);
+            self.detectors
+                .insert(model_config.id.clone(), detector.into());
 
             // Parse model pubkey from config (if available)
             if let Some(ref pubkey_str) = model_config.on_chain_id {
@@ -79,113 +114,136 @@ impl TaskManager {
             .unwrap_or_default()
     }
 
-    /// Main worker loop
-    pub async fn run(&mut self) -> Result<()> {
-        // Initialize detectors
+    pub async fn run(mut self) -> Result<()> {
         self.init_detectors()?;
+        self.sweep_media().await?;
+        Arc::new(self).run_loop().await
+    }
 
-        let poll_interval = Duration::from_millis(self.config.worker.poll_interval_ms);
-
-        info!("Starting task manager main loop");
-        info!(
-            "Worker configured with {} max concurrent tasks",
-            self.config.worker.max_concurrent
-        );
+    async fn run_loop(self: Arc<Self>) -> Result<()> {
+        let limit = self.config.worker.max_concurrent;
+        let mut polls = interval(Duration::from_millis(
+            self.config.worker.poll_interval_ms.max(1),
+        ));
+        let mut reveals = interval(Duration::from_secs(1));
+        polls.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        reveals.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut polling = JoinSet::<Result<Vec<AvailableTask>>>::new();
+        // The bounded set owns each task until we collect its commitment.
+        let mut jobs = JoinSet::new();
+        let mut active = HashMap::new();
+        let mut pending = HashMap::new();
 
         loop {
-            // Process pending reveals first (time-critical)
-            if let Err(e) = self.process_pending_reveals().await {
-                error!("Error processing reveals: {}", e);
-            }
-
-            // Check if we have capacity for new tasks
-            let available_permits = self.semaphore.available_permits();
-            if available_permits > 0 {
-                // Poll for new tasks
-                match self.poll_tasks().await {
-                    Ok(tasks) => {
-                        for task in tasks.into_iter().take(available_permits) {
-                            // Clone references for spawned task
-                            let request_id = task.request_id.clone();
-
-                            if let Err(e) = self.process_task(task).await {
-                                error!("Failed to process task {}: {}", request_id, e);
+            tokio::select! {
+                _ = reveals.tick(), if !pending.is_empty() => {
+                    if let Err(e) = self.process_pending_reveals(&mut pending).await {
+                        warn!("Failed to process reveals: {e}");
+                    }
+                }
+                _ = polls.tick(), if polling.is_empty() && jobs.len() < limit => {
+                    let client = self.client.clone();
+                    // Allow for already assigned requests in the indexer's first page.
+                    let count = limit + pending.len();
+                    polling.spawn(async move { client.poll(count).await });
+                }
+                Some(result) = polling.join_next(), if !polling.is_empty() => {
+                    let tasks = match result? {
+                        Ok(tasks) => tasks,
+                        Err(e) => {
+                            warn!("Failed to poll tasks: {e}");
+                            continue;
+                        }
+                    };
+                    for task in tasks {
+                        if jobs.len() >= limit { break; }
+                        let Ok(id) = task.request_id.parse::<Pubkey>() else {
+                            warn!("Invalid request ID {}", task.request_id);
+                            continue;
+                        };
+                        if pending.contains_key(&id) || active.values().any(|v| v == &id) {
+                            continue;
+                        }
+                        let worker = self.clone();
+                        let handle = jobs.spawn(async move { worker.process_task(id, task).await });
+                        active.insert(handle.id(), id);
+                    }
+                }
+                Some(result) = jobs.join_next_with_id(), if !jobs.is_empty() => {
+                    match result {
+                        Ok((job, result)) => {
+                            let id = active.remove(&job).unwrap();
+                            match result {
+                                Ok(reveal) => { pending.insert(id, reveal); }
+                                Err(e) => error!("Failed to process task {id}: {e}"),
                             }
                         }
-                    }
-                    Err(e) => {
-                        warn!("Failed to poll tasks: {}", e);
+                        Err(e) => {
+                            active.remove(&e.id());
+                            error!("Task failed: {e}");
+                        }
                     }
                 }
             }
-
-            // Sleep before next poll
-            sleep(poll_interval).await;
         }
     }
 
-    /// Poll for available tasks
-    async fn poll_tasks(&self) -> Result<Vec<AvailableTask>> {
-        let capacity = self.semaphore.available_permits();
-        self.client.get_available_tasks(capacity).await
-    }
-
-    /// Process a single task with retry logic
-    async fn process_task(&mut self, task: AvailableTask) -> Result<()> {
-        let _permit = self.semaphore.acquire().await?;
+    async fn process_task(
+        &self,
+        request_pubkey: Pubkey,
+        task: AvailableTask,
+    ) -> Result<PendingReveal> {
         info!("Processing task: {}", task.request_id);
 
-        // Check deadline before starting
-        let current_time = get_current_timestamp()?;
-        if current_time >= task.commit_deadline {
-            warn!(
-                "Task {} commit deadline has passed, skipping",
-                task.request_id
-            );
-            return Ok(());
-        }
-
-        // 1. Fetch media from storage URI with retry
-        let media_path = retry_async(
-            || self.fetch_media(&task),
-            MAX_RETRIES,
-            "fetch_media",
-        )
-        .await?;
-
-        // 2. Verify content hash
-        self.verify_content_hash(&media_path, &task.content_hash_bytes())?;
-
-        // 3. Select appropriate model
+        anyhow::ensure!(
+            self.client.now().await? < task.commit_deadline,
+            "Commit window closed"
+        );
         let model_id = self.select_model(task.modalities)?;
         let model_pubkey = self.get_model_pubkey(&model_id);
-
-        // 4. Run inference
         let detector = self
             .detectors
             .get(&model_id)
             .ok_or_else(|| anyhow::anyhow!("Model {} not found", model_id))?;
 
-        let result = detector.analyze(&media_path).await?;
+        // Cancel download or inference on timeout, never an in-flight commit.
+        let result = timeout(
+            Duration::from_secs(self.config.worker.task_timeout),
+            async {
+                let (media, hash) =
+                    retry_async(|| self.fetch_media(&task), MAX_RETRIES, "fetch_media").await?;
+                anyhow::ensure!(
+                    hash == task.content_hash_bytes(),
+                    "Content hash mismatch: expected {}, got {}",
+                    task.content_hash,
+                    hex_encode(&hash)
+                );
+                detector.analyze(media.path()).await
+            },
+        )
+        .await??;
 
         info!(
             "Inference complete for {}: verdict={:?}, confidence={}",
             task.request_id, result.verdict, result.confidence
         );
 
-        // 5. Generate salt and compute commitment
         let salt = CommitReveal::generate_salt();
         let commitment = CommitReveal::compute_commitment(
             &result,
             &salt,
             &self.client.pubkey(),
-            &task.request_id.parse()?,
+            &request_pubkey,
         );
 
-        // 6. Submit commit with retry
-        let request_pubkey = task.request_id.parse()?;
         retry_async(
-            || async { self.client.submit_commit(&request_pubkey, commitment).await },
+            || async {
+                anyhow::ensure!(
+                    self.client.now().await? < task.commit_deadline,
+                    "Commit window closed"
+                );
+                self.client.commit(&request_pubkey, commitment).await
+            },
             MAX_RETRIES,
             "submit_commit",
         )
@@ -193,105 +251,70 @@ impl TaskManager {
 
         info!("Commit submitted for task {}", task.request_id);
 
-        // 7. Store for reveal phase
-        self.pending_reveals.insert(
-            task.request_id.clone(),
-            PendingReveal {
-                result,
-                salt,
-                commit_deadline: task.commit_deadline,
-                model_id,
-                model_pubkey,
-                retry_count: 0,
-            },
-        );
+        Ok(PendingReveal {
+            result,
+            salt,
+            commit_deadline: task.commit_deadline,
+            deadline: task.deadline,
+            model_pubkey,
+            retry_count: 0,
+        })
+    }
 
-        // 8. Cleanup media file
-        self.cleanup_media(&media_path)?;
-
+    async fn process_pending_reveals(
+        &self,
+        pending: &mut HashMap<Pubkey, PendingReveal>,
+    ) -> Result<()> {
+        let now = self.client.now().await?;
+        pending.retain(|id, reveal| {
+            if now >= reveal.deadline {
+                warn!("Reveal window closed for {id}");
+                return false;
+            }
+            true
+        });
+        // Submit the whole due batch before waiting for confirmations.
+        let due = pending.iter_mut().filter(|(_, r)| now >= r.commit_deadline);
+        let results = futures_util::future::join_all(due.map(|(id, reveal)| async move {
+            if let Err(e) = self.client.reveal(id, reveal).await {
+                reveal.retry_count += 1;
+                warn!("Reveal failed for {id}: {e}");
+                if reveal.retry_count < MAX_RETRIES {
+                    return None;
+                }
+            }
+            Some(*id)
+        }))
+        .await;
+        for id in results.into_iter().flatten() {
+            pending.remove(&id);
+        }
         Ok(())
     }
 
-    /// Process reveals for committed tasks past commit deadline
-    async fn process_pending_reveals(&mut self) -> Result<()> {
-        let current_time = get_current_timestamp()?;
-
-        let mut to_remove = Vec::new();
-        let mut failed_reveals: Vec<(String, u32)> = Vec::new();
-
-        for (request_id, pending) in &self.pending_reveals {
-            // Only reveal after commit window closes
-            if current_time >= pending.commit_deadline {
-                debug!("Revealing result for request {}", request_id);
-
-                let request_pubkey: Pubkey = match request_id.parse() {
-                    Ok(pk) => pk,
-                    Err(e) => {
-                        error!("Invalid request pubkey {}: {}", request_id, e);
-                        to_remove.push(request_id.clone());
-                        continue;
-                    }
-                };
-
-                match self
-                    .client
-                    .submit_reveal(
-                        &request_pubkey,
-                        pending.result.verdict as u8,
-                        pending.result.confidence,
-                        pending.result.detections_hash,
-                        pending.salt,
-                        &pending.model_pubkey,
-                    )
-                    .await
-                {
-                    Ok(_) => {
-                        info!("Successfully revealed result for {}", request_id);
-                        to_remove.push(request_id.clone());
-                    }
-                    Err(e) => {
-                        let new_retry_count = pending.retry_count + 1;
-                        if new_retry_count >= MAX_RETRIES {
-                            error!(
-                                "Failed to reveal for {} after {} attempts: {}",
-                                request_id, MAX_RETRIES, e
-                            );
-                            to_remove.push(request_id.clone());
-                        } else {
-                            warn!(
-                                "Reveal failed for {} (attempt {}/{}): {}",
-                                request_id, new_retry_count, MAX_RETRIES, e
-                            );
-                            failed_reveals.push((request_id.clone(), new_retry_count));
-                        }
-                    }
+    async fn sweep_media(&self) -> Result<()> {
+        let dir = &self.config.storage.temp_dir;
+        tokio::fs::create_dir_all(dir).await?;
+        let mut files = tokio::fs::read_dir(dir).await?;
+        let age = Duration::from_secs(self.config.storage.cleanup_after_seconds);
+        while let Some(file) = files.next_entry().await? {
+            let path = file.path();
+            if path.extension().is_some_and(|ext| ext == "media")
+                && file.file_type().await?.is_file()
+            {
+                let modified = file.metadata().await?.modified()?;
+                if modified.elapsed().is_ok_and(|elapsed| elapsed >= age) {
+                    tokio::fs::remove_file(path).await?;
                 }
             }
         }
-
-        // Update retry counts for failed reveals
-        for (request_id, retry_count) in failed_reveals {
-            if let Some(pending) = self.pending_reveals.get_mut(&request_id) {
-                pending.retry_count = retry_count;
-            }
-        }
-
-        // Remove completed or failed reveals
-        for request_id in to_remove {
-            self.pending_reveals.remove(&request_id);
-        }
-
         Ok(())
     }
 
-    /// Fetch media from storage URI
-    async fn fetch_media(&self, task: &AvailableTask) -> Result<std::path::PathBuf> {
-        let temp_dir = std::path::Path::new(&self.config.storage.temp_dir);
-        std::fs::create_dir_all(temp_dir)?;
-
-        let file_name = format!("{}.media", task.request_id);
-        let file_path = temp_dir.join(&file_name);
-
+    async fn fetch_media(
+        &self,
+        task: &AvailableTask,
+    ) -> Result<(tempfile::NamedTempFile, [u8; 32])> {
         // Download media
         let response = reqwest::get(&task.storage_uri).await?;
 
@@ -311,35 +334,15 @@ impl TaskManager {
             );
         }
 
-        std::fs::write(&file_path, bytes)?;
-        debug!("Downloaded media to {:?} ({} bytes)", file_path, size_mb);
-
-        Ok(file_path)
-    }
-
-    /// Verify content hash matches
-    fn verify_content_hash(
-        &self,
-        path: &std::path::Path,
-        expected_hash: &[u8; 32],
-    ) -> Result<()> {
-        use sha2::{Digest, Sha256};
-
-        let data = std::fs::read(path)?;
-        let mut hasher = Sha256::new();
-        hasher.update(&data);
-        let computed_hash: [u8; 32] = hasher.finalize().into();
-
-        if &computed_hash != expected_hash {
-            anyhow::bail!(
-                "Content hash mismatch: expected {}, got {}",
-                hex_encode(expected_hash),
-                hex_encode(&computed_hash)
-            );
-        }
-
-        debug!("Content hash verified: {}", hex_encode(expected_hash));
-        Ok(())
+        let dir = self.config.storage.temp_dir.clone();
+        tokio::task::spawn_blocking(move || {
+            use sha2::{Digest, Sha256};
+            use std::io::Write;
+            let mut file = tempfile::Builder::new().suffix(".media").tempfile_in(dir)?;
+            file.write_all(&bytes)?;
+            Ok((file, Sha256::digest(&bytes).into()))
+        })
+        .await?
     }
 
     /// Select appropriate model for given modalities
@@ -353,30 +356,10 @@ impl TaskManager {
 
         anyhow::bail!("No model found for modalities {}", modalities)
     }
-
-    /// Cleanup media file after processing
-    fn cleanup_media(&self, path: &std::path::Path) -> Result<()> {
-        if path.exists() {
-            std::fs::remove_file(path)?;
-            debug!("Cleaned up media file: {:?}", path);
-        }
-        Ok(())
-    }
-}
-
-/// Get current Unix timestamp
-fn get_current_timestamp() -> Result<i64> {
-    Ok(std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)?
-        .as_secs() as i64)
 }
 
 /// Retry an async operation with exponential backoff
-async fn retry_async<F, Fut, T>(
-    operation: F,
-    max_retries: u32,
-    operation_name: &str,
-) -> Result<T>
+async fn retry_async<F, Fut, T>(operation: F, max_retries: u32, operation_name: &str) -> Result<T>
 where
     F: Fn() -> Fut,
     Fut: std::future::Future<Output = Result<T>>,
@@ -402,7 +385,9 @@ where
         }
     }
 
-    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("{} failed after {} retries", operation_name, max_retries)))
+    Err(last_error.unwrap_or_else(|| {
+        anyhow::anyhow!("{} failed after {} retries", operation_name, max_retries)
+    }))
 }
 
 /// Encode bytes as hex string
@@ -426,3 +411,6 @@ fn parse_modality_bits(modalities: &[String]) -> u8 {
     }
     bits
 }
+
+#[cfg(test)]
+mod tests;

@@ -148,8 +148,8 @@ impl ExternalDetector {
 #[async_trait]
 impl Detector for ExternalDetector {
     async fn analyze(&self, media_path: &Path) -> Result<AnalysisResult> {
-        use std::process::Command;
         use std::time::Instant;
+        use tokio::process::Command;
 
         let start = Instant::now();
 
@@ -159,7 +159,7 @@ impl Detector for ExternalDetector {
         cmd.arg(media_path);
 
         // Execute and capture output
-        let output = cmd.output()?;
+        let output = cmd.kill_on_drop(true).output().await?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -259,15 +259,14 @@ impl Detector for HttpDetector {
         let start = Instant::now();
 
         // Read media file
-        let media_bytes = std::fs::read(media_path)?;
+        let media_bytes = tokio::fs::read(media_path).await?;
         let file_name = media_path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("media");
 
         // Create multipart form
-        let part = reqwest::multipart::Part::bytes(media_bytes)
-            .file_name(file_name.to_string());
+        let part = reqwest::multipart::Part::bytes(media_bytes).file_name(file_name.to_string());
         let form = reqwest::multipart::Form::new().part("file", part);
 
         // Send request
@@ -280,10 +279,7 @@ impl Detector for HttpDetector {
             .await?;
 
         if !response.status().is_success() {
-            anyhow::bail!(
-                "Inference service returned error: {}",
-                response.status()
-            );
+            anyhow::bail!("Inference service returned error: {}", response.status());
         }
 
         // Parse response
@@ -411,10 +407,7 @@ pub fn create_detector(config: &Config, model_id: &str) -> Result<Box<dyn Detect
                 // Look for inference script
                 let inference_script = model_path.join("inference.py");
                 if inference_script.exists() {
-                    tracing::info!(
-                        "Using external Python detector from {:?}",
-                        inference_script
-                    );
+                    tracing::info!("Using external Python detector from {:?}", inference_script);
                     return Ok(Box::new(ExternalDetector::new(
                         model_id.to_string(),
                         "python".to_string(),

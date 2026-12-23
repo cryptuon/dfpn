@@ -46,6 +46,8 @@ dfpn-shared = { path = "../../programs/shared", features = ["cpi"] }
 # Additional
 getrandom = "0.2"
 async-trait = "0.1"
+tempfile = "3"
+futures-util = "0.3"
 shellexpand = "3.0"
 serde_yaml = "0.9"
 

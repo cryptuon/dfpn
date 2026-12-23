@@ -8,11 +8,11 @@ use clap::{Parser, Subcommand};
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
 
-mod config;
 mod client;
-mod task;
-mod inference;
 mod commit_reveal;
+mod config;
+mod inference;
+mod task;
 
 use config::Config;
 
@@ -117,7 +117,10 @@ async fn main() -> Result<()> {
         Commands::ClaimRewards => {
             claim_rewards(config).await?;
         }
-        Commands::Update { modalities, add_stake } => {
+        Commands::Update {
+            modalities,
+            add_stake,
+        } => {
             update_worker(config, modalities, add_stake).await?;
         }
         Commands::Unstake { amount } => {
@@ -145,7 +148,7 @@ async fn start_worker(config: Config) -> Result<()> {
     let client = client::DfpnClient::new(&config)?;
 
     // Main worker loop
-    let mut task_manager = task::TaskManager::new(config.clone(), client);
+    let task_manager = task::TaskManager::new(config.clone(), client);
     task_manager.run().await?;
 
     Ok(())
@@ -261,7 +264,10 @@ async fn test_model(config: Config, model: &str, input: &str) -> Result<()> {
     println!("  Confidence: {}%", result.confidence);
     println!("  Detections: {}", result.detections.len());
     for detection in &result.detections {
-        println!("    - {}: {}%", detection.detection_type, detection.confidence);
+        println!(
+            "    - {}: {}%",
+            detection.detection_type, detection.confidence
+        );
     }
 
     Ok(())
