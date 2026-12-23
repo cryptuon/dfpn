@@ -60,6 +60,7 @@ pub enum WorkerStatusEnum {
 /// Available task from the marketplace
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AvailableTask {
+    #[serde(rename = "id")]
     pub request_id: String,
     pub content_hash: String, // Hex-encoded hash from indexer
     pub storage_uri: String,
@@ -290,27 +291,16 @@ impl DfpnClient {
 
     /// Get available tasks matching worker's modalities
     pub async fn get_available_tasks(&self, limit: usize) -> Result<Vec<AvailableTask>> {
-        // Query indexer for open requests
-        if !self.config.indexer_url.is_empty() {
-            let modalities_param = self.config.worker.modalities.join(",");
-            let url = format!(
-                "{}/requests?status=Open&modalities={}&limit={}",
-                self.config.indexer_url,
-                modalities_param,
-                limit
-            );
-
-            let response = reqwest::get(&url).await;
-            if let Ok(resp) = response {
-                if let Ok(tasks) = resp.json::<Vec<AvailableTask>>().await {
-                    return Ok(tasks);
-                }
-            }
+        let modalities = crate::parse_modalities(&self.config.worker.modalities.join(","))?;
+        let url = format!(
+            "{}/requests?status=Open&modalities={modalities}&limit={limit}",
+            self.config.indexer_url.trim_end_matches('/')
+        );
+        let response = reqwest::get(url).await?;
+        if !response.status().is_success() {
+            anyhow::bail!("Indexer returned HTTP {}", response.status());
         }
-
-        // Fallback: return empty (would need getProgramAccounts for direct query)
-        tracing::debug!("No indexer available or no tasks found");
-        Ok(vec![])
+        Ok(response.json().await?)
     }
 
     /// Get pending rewards for this worker
@@ -604,6 +594,61 @@ impl DfpnClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn poll_indexer(status: &str, body: &str) -> (Result<Vec<AvailableTask>>, String) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut config = Config {
+            indexer_url: format!("http://{}", listener.local_addr().unwrap()),
+            ..Config::default()
+        };
+        config.worker.modalities = vec!["image_authenticity".into(), "video_authenticity".into()];
+        let client = DfpnClient {
+            rpc_client: RpcClient::new_mock("succeeds"),
+            wallet: Keypair::new(),
+            config,
+            worker_registry_id: Pubkey::default(),
+            marketplace_id: Pubkey::default(),
+            rewards_id: Pubkey::default(),
+        };
+        let server = async {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut lines = BufReader::new(&mut stream).lines();
+            let request = lines.next_line().await.unwrap().unwrap();
+            while !lines.next_line().await.unwrap().unwrap().is_empty() {}
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+            request
+        };
+        tokio::join!(client.get_available_tasks(1), server)
+    }
+
+    #[tokio::test]
+    async fn polls_open_requests_with_supported_bits() {
+        // The indexer router test checks this fixture against its actual response.
+        let body = include_str!("../../../tests/fixtures/requests.json");
+        let (tasks, request) = poll_indexer("200 OK", body).await;
+        let tasks = tasks.unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].request_id, "r1");
+        assert_eq!(tasks[0].modalities, 1);
+        assert_eq!(tasks[0].content_hash_bytes(), [0xab; 32]);
+        assert_eq!(
+            request,
+            "GET /requests?status=Open&modalities=3&limit=1 HTTP/1.1"
+        );
+    }
+
+    #[tokio::test]
+    async fn polling_propagates_indexer_errors() {
+        assert!(poll_indexer("400 Bad Request", "[]").await.0.is_err());
+        assert!(poll_indexer("200 OK", "invalid").await.0.is_err());
+        assert!(poll_indexer("200 OK", "[]").await.0.unwrap().is_empty());
+    }
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()

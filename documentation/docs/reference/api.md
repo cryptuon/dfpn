@@ -54,9 +54,9 @@ List analysis requests with optional filters.
 |-----------|------|---------|-------------|
 | `status` | string | -- | Filter by status (see [Request statuses](#request-statuses)) |
 | `requester` | string | -- | Filter by requester public key |
-| `modalities` | integer | -- | Filter by modality bitfield |
-| `limit` | integer | `100` | Max results (capped at 1000) |
-| `offset` | integer | `0` | Number of results to skip |
+| `modalities` | integer | -- | Return requests whose required bits are all set in this worker bitmask |
+| `limit` | integer | `100` | Max results (must be positive, capped at 1000) |
+| `offset` | integer | `0` | Number of filtered results to skip (maximum 10000) |
 
 **Response:** Array of [Request objects](#request-object).
 
@@ -104,9 +104,9 @@ List registered workers with optional filters.
 | `status` | string | -- | Filter by status (see [Worker statuses](#worker-statuses)) |
 | `operator` | string | -- | Filter by operator public key |
 | `min_reputation` | integer | -- | Minimum reputation score (0--10000) |
-| `modalities` | integer | -- | Filter by modality bitfield |
-| `limit` | integer | `100` | Max results (capped at 1000) |
-| `offset` | integer | `0` | Number of results to skip |
+| `modalities` | integer | -- | Require support for every bit in this bitmask |
+| `limit` | integer | `100` | Max results (must be positive, capped at 1000) |
+| `offset` | integer | `0` | Number of filtered results to skip (maximum 10000) |
 
 **Response:** Array of [Worker objects](#worker-object).
 
@@ -138,9 +138,9 @@ List registered detection models with optional filters.
 |-----------|------|---------|-------------|
 | `status` | string | -- | Filter by status (see [Model statuses](#model-statuses)) |
 | `developer` | string | -- | Filter by developer public key |
-| `modalities` | integer | -- | Filter by modality bitfield |
-| `limit` | integer | `100` | Max results (capped at 1000) |
-| `offset` | integer | `0` | Number of results to skip |
+| `modalities` | integer | -- | Require support for every bit in this bitmask |
+| `limit` | integer | `100` | Max results (must be positive, capped at 1000) |
+| `offset` | integer | `0` | Number of filtered results to skip (maximum 10000) |
 
 **Response:** Array of [Model objects](#model-object).
 
