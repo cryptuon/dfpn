@@ -15,6 +15,8 @@ indexer_url: https://indexer.devnet.dfpn.network
 # Wallet configuration
 # Path to Solana keypair file
 wallet_path: ~/.config/solana/id.json
+# Set the DFPN mint address before staking or claiming rewards.
+dfpn_mint: ""
 
 # Worker settings
 worker:

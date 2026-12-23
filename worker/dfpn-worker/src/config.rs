@@ -14,6 +14,9 @@ pub struct Config {
     pub indexer_url: String,
     /// Path to wallet keypair
     pub wallet_path: String,
+    /// SPL mint used for staking and rewards
+    #[serde(default)]
+    pub dfpn_mint: String,
     /// Worker-specific settings
     pub worker: WorkerConfig,
     /// Model configurations
@@ -128,6 +131,7 @@ impl Default for Config {
             rpc_url: "https://api.devnet.solana.com".to_string(),
             indexer_url: "https://indexer.devnet.dfpn.network".to_string(),
             wallet_path: "~/.config/solana/id.json".to_string(),
+            dfpn_mint: String::new(),
             worker: WorkerConfig {
                 modalities: vec!["image_authenticity".to_string()],
                 min_fee: 1_000_000,

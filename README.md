@@ -143,6 +143,7 @@ Run the pieces locally (nothing is deployed, so a worker has no cluster to talk 
 # Dashboard dev server
 cd dashboard && npm install && npm run dev
 
+# Set dfpn_mint in the worker YAML to the cluster's DFPN mint for stake and reward operations.
 # Worker: download model weights, then start the daemon
 ./scripts/setup-models.sh
 cargo run --release -p dfpn-worker -- --config config.yaml start   # config-cpu.yaml for CPU-only

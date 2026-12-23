@@ -1565,6 +1565,8 @@ dependencies = [
  "shellexpand",
  "solana-client",
  "solana-sdk",
+ "spl-associated-token-account 3.0.4",
+ "spl-token",
  "thiserror 1.0.69",
  "tokio",
  "tracing",
