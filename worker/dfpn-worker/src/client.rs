@@ -2,6 +2,7 @@
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
+use dfpn_shared::{cpi, seeds};
 use solana_client::rpc_client::RpcClient;
 use solana_sdk::{
     commitment_config::CommitmentConfig,
@@ -215,10 +216,49 @@ impl DfpnClient {
         )
     }
 
+    fn operator_token_account(&self) -> Result<Pubkey> {
+        let mint = Pubkey::from_str(&self.config.dfpn_mint)
+            .map_err(|e| anyhow!("Invalid dfpn_mint in worker config: {}", e))?;
+        Ok(spl_associated_token_account::get_associated_token_address(
+            &self.pubkey(),
+            &mint,
+        ))
+    }
+
+    fn stake_accounts(&self, operator: AccountMeta) -> Result<Vec<AccountMeta>> {
+        let (worker, _) = self.derive_worker_pda(&operator.pubkey);
+        let (vault, _) = Pubkey::find_program_address(
+            &[seeds::STAKE_VAULT, seeds::WORKER],
+            &self.worker_registry_id,
+        );
+        Ok(vec![
+            operator,
+            AccountMeta::new(worker, false),
+            AccountMeta::new(self.operator_token_account()?, false),
+            AccountMeta::new(vault, false),
+            AccountMeta::new_readonly(spl_token::id(), false),
+        ])
+    }
+
+    fn register_worker_instruction(&self, stake: u64, modalities: u8) -> Result<Instruction> {
+        // Anchor format: 8-byte discriminator + args in declaration order
+        // (supported_modalities: u8, stake_amount: u64).
+        let mut data = anchor_sighash("register_worker").to_vec();
+        data.push(modalities);
+        data.extend_from_slice(&stake.to_le_bytes());
+
+        let mut accounts = self.stake_accounts(AccountMeta::new(self.pubkey(), true))?;
+        accounts.push(AccountMeta::new_readonly(system_program::id(), false));
+
+        Ok(Instruction {
+            program_id: self.worker_registry_id,
+            accounts,
+            data,
+        })
+    }
+
     /// Register as a new worker
     pub async fn register_worker(&self, stake: u64, modalities: u8) -> Result<String> {
-        let (worker_pda, _bump) = self.derive_worker_pda(&self.pubkey());
-
         tracing::info!(
             "Registering worker {} with stake {} and modalities {}",
             self.pubkey(),
@@ -226,24 +266,7 @@ impl DfpnClient {
             modalities
         );
 
-        // Anchor format: 8-byte discriminator + args in declaration order
-        // (supported_modalities: u8, stake_amount: u64).
-        let mut data = anchor_sighash("register_worker").to_vec();
-        data.push(modalities);
-        data.extend_from_slice(&stake.to_le_bytes());
-
-        let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),          // operator (signer)
-            AccountMeta::new(worker_pda, false),            // worker_account
-            AccountMeta::new_readonly(system_program::id(), false),
-        ];
-
-        let instruction = Instruction {
-            program_id: self.worker_registry_id,
-            accounts,
-            data,
-        };
-
+        let instruction = self.register_worker_instruction(stake, modalities)?;
         let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
@@ -258,17 +281,21 @@ impl DfpnClient {
         Ok(signature.to_string())
     }
 
-    /// Get worker status from on-chain account
-    pub async fn get_worker_status(&self) -> Result<WorkerStatus> {
+    fn worker_account(&self) -> Result<WorkerAccountData> {
         let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
 
-        let account = self.rpc_client.get_account(&worker_pda)
+        let account = self
+            .rpc_client
+            .get_account(&worker_pda)
             .map_err(|e| anyhow!("Failed to fetch worker account: {}", e))?;
 
-        // Deserialize using Borsh
-        let worker_data: WorkerAccountData = decode_account(&account.data)
-            .map_err(|e| anyhow!("Failed to deserialize worker account: {}", e))?;
+        decode_account(&account.data)
+            .map_err(|e| anyhow!("Failed to deserialize worker account: {}", e))
+    }
 
+    /// Get worker status from on-chain account
+    pub async fn get_worker_status(&self) -> Result<WorkerStatus> {
+        let worker_data = self.worker_account()?;
         let status = match worker_data.status {
             WorkerStatusData::Active => WorkerStatusEnum::Active,
             WorkerStatusData::Inactive => WorkerStatusEnum::Inactive,
@@ -317,8 +344,12 @@ impl DfpnClient {
     pub async fn get_pending_rewards(&self) -> Result<PendingRewards> {
         let (reward_pda, _) = self.derive_reward_pda(&self.pubkey());
 
-        match self.rpc_client.get_account(&reward_pda) {
-            Ok(account) => {
+        match self
+            .rpc_client
+            .get_account_with_commitment(&reward_pda, self.rpc_client.commitment())?
+            .value
+        {
+            Some(account) => {
                 let reward_data: RewardAccountData = decode_account(&account.data)
                     .map_err(|e| anyhow!("Failed to deserialize reward account: {}", e))?;
 
@@ -327,7 +358,7 @@ impl DfpnClient {
                     total_claimed: reward_data.total_claimed,
                 })
             }
-            Err(_) => {
+            None => {
                 // Account doesn't exist yet
                 Ok(PendingRewards {
                     pending: 0,
@@ -337,13 +368,7 @@ impl DfpnClient {
         }
     }
 
-    /// Claim accumulated rewards
-    pub async fn claim_rewards(&self) -> Result<u64> {
-        let rewards = self.get_pending_rewards().await?;
-        if rewards.pending == 0 {
-            return Ok(0);
-        }
-
+    fn claim_rewards_instruction(&self) -> Result<Instruction> {
         let (reward_pda, _) = self.derive_reward_pda(&self.pubkey());
 
         // Build claim instruction
@@ -351,16 +376,28 @@ impl DfpnClient {
 
         let accounts = vec![
             AccountMeta::new_readonly(self.pubkey(), true), // claimant
-            AccountMeta::new(reward_pda, false),            // reward_account
-            // Additional accounts would be needed (treasury, destination, etc.)
+            AccountMeta::new(cpi::derive_treasury_pda().0, false),
+            AccountMeta::new(reward_pda, false),
+            AccountMeta::new(self.operator_token_account()?, false),
+            AccountMeta::new(cpi::derive_fee_vault_pda().0, false),
+            AccountMeta::new_readonly(spl_token::id(), false),
         ];
 
-        let instruction = Instruction {
+        Ok(Instruction {
             program_id: self.rewards_id,
             accounts,
             data,
-        };
+        })
+    }
 
+    /// Claim accumulated rewards
+    pub async fn claim_rewards(&self) -> Result<u64> {
+        let rewards = self.get_pending_rewards().await?;
+        if rewards.pending == 0 {
+            return Ok(0);
+        }
+
+        let instruction = self.claim_rewards_instruction()?;
         let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
@@ -375,14 +412,11 @@ impl DfpnClient {
         Ok(rewards.pending)
     }
 
-    /// Update worker configuration
-    pub async fn update_worker(
+    fn update_worker_instruction(
         &self,
         modalities: Option<u8>,
         add_stake: Option<u64>,
-    ) -> Result<String> {
-        let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
-
+    ) -> Result<Instruction> {
         // Build update instruction
         let mut data = anchor_sighash("update_worker").to_vec();
 
@@ -402,17 +436,22 @@ impl DfpnClient {
             data.push(0); // None
         }
 
-        let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),
-            AccountMeta::new(worker_pda, false),
-        ];
+        let accounts = self.stake_accounts(AccountMeta::new(self.pubkey(), true))?;
 
-        let instruction = Instruction {
+        Ok(Instruction {
             program_id: self.worker_registry_id,
             accounts,
             data,
-        };
+        })
+    }
 
+    /// Update worker configuration
+    pub async fn update_worker(
+        &self,
+        modalities: Option<u8>,
+        add_stake: Option<u64>,
+    ) -> Result<String> {
+        let instruction = self.update_worker_instruction(modalities, add_stake)?;
         let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
@@ -456,24 +495,23 @@ impl DfpnClient {
         Ok(signature.to_string())
     }
 
-    /// Withdraw unstaked tokens
-    pub async fn withdraw_stake(&self) -> Result<u64> {
-        let (worker_pda, _) = self.derive_worker_pda(&self.pubkey());
-
+    fn withdraw_stake_instruction(&self) -> Result<Instruction> {
         // Build withdraw instruction
         let data = anchor_sighash("withdraw_stake").to_vec();
 
-        let accounts = vec![
-            AccountMeta::new(self.pubkey(), true),
-            AccountMeta::new(worker_pda, false),
-        ];
+        let accounts = self.stake_accounts(AccountMeta::new_readonly(self.pubkey(), true))?;
 
-        let instruction = Instruction {
+        Ok(Instruction {
             program_id: self.worker_registry_id,
             accounts,
             data,
-        };
+        })
+    }
 
+    /// Withdraw unstaked tokens
+    pub async fn withdraw_stake(&self) -> Result<u64> {
+        let instruction = self.withdraw_stake_instruction()?;
+        let amount = self.worker_account()?.pending_unstake;
         let recent_blockhash = self.rpc_client.get_latest_blockhash()?;
         let tx = Transaction::new_signed_with_payer(
             &[instruction],
@@ -485,8 +523,7 @@ impl DfpnClient {
         let signature = self.rpc_client.send_and_confirm_transaction(&tx)?;
         tracing::info!("Stake withdrawn: {}", signature);
 
-        // Would need to track actual amount
-        Ok(0)
+        Ok(amount)
     }
 
     /// Submit a commit for a request
@@ -604,6 +641,157 @@ impl DfpnClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_mint_rejects_token_instructions() {
+        let mut client = test_client();
+        client.config.dfpn_mint.clear();
+        assert!(client.register_worker_instruction(1, 1).is_err());
+        assert!(client.claim_rewards_instruction().is_err());
+    }
+
+    fn mock_account(client: &mut DfpnClient, owner: Pubkey, data: &[u8]) {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use solana_client::rpc_request::RpcRequest;
+
+        let response = serde_json::json!({
+            "context": {"slot": 1},
+            "value": {
+                "lamports": 1,
+                "owner": owner.to_string(),
+                "data": [STANDARD.encode(data), "base64"],
+                "executable": false,
+                "rentEpoch": 0
+            }
+        });
+        client.rpc_client = RpcClient::new_mock_with_mocks(
+            "succeeds",
+            [(RpcRequest::GetAccountInfo, response)].into(),
+        );
+    }
+
+    #[test]
+    fn returns_pending_amounts_from_pre_transaction_accounts() {
+        let mut client = test_client();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let registry = client.worker_registry_id;
+        mock_account(&mut client, registry, &worker_account_bytes(&[0]));
+        assert_eq!(runtime.block_on(client.withdraw_stake()).unwrap(), 10);
+
+        let rewards = client.rewards_id;
+        let mut data = vec![0; 8 + 32]; // discriminator and claimant
+        data.extend_from_slice(&42u64.to_le_bytes());
+        data.extend_from_slice(&[0; 8 + 8 + 1 + 16]); // total, timestamp, bump and padding
+        mock_account(&mut client, rewards, &data);
+        assert_eq!(runtime.block_on(client.claim_rewards()).unwrap(), 42);
+    }
+
+    #[test]
+    fn claim_distinguishes_missing_reward_account_from_rpc_failure() {
+        let mut client = test_client();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        assert_eq!(runtime.block_on(client.claim_rewards()).unwrap(), 0);
+        client.rpc_client = RpcClient::new_mock("fails");
+        assert!(runtime.block_on(client.claim_rewards()).is_err());
+    }
+
+    fn test_client() -> DfpnClient {
+        DfpnClient {
+            rpc_client: RpcClient::new_mock("succeeds"),
+            wallet: Keypair::new(),
+            config: Config {
+                dfpn_mint: Pubkey::new_unique().to_string(),
+                ..Config::default()
+            },
+            worker_registry_id: WORKER_REGISTRY_ID.parse().unwrap(),
+            marketplace_id: ANALYSIS_MARKETPLACE_ID.parse().unwrap(),
+            rewards_id: REWARDS_ID.parse().unwrap(),
+        }
+    }
+
+    fn expected_ata(client: &DfpnClient) -> Pubkey {
+        let mint: Pubkey = client.config.dfpn_mint.parse().unwrap();
+        Pubkey::find_program_address(
+            &[
+                client.pubkey().as_ref(),
+                spl_token::id().as_ref(),
+                mint.as_ref(),
+            ],
+            &spl_associated_token_account::id(),
+        )
+        .0
+    }
+
+    fn check_stake(client: &DfpnClient, ix: Instruction, name: &str, args: &[u8]) {
+        let program = "HmbTLCmaGvZhKnn1Zfa1JVnp7vkMV4DYVxPLWBVoN65L"
+            .parse::<Pubkey>()
+            .unwrap();
+        let operator = client.pubkey();
+        let worker = Pubkey::find_program_address(&[b"worker", operator.as_ref()], &program).0;
+        let vault = Pubkey::find_program_address(&[b"stake_vault", b"worker"], &program).0;
+        let mut accounts = vec![
+            AccountMeta {
+                pubkey: operator,
+                is_signer: true,
+                is_writable: name != "withdraw_stake",
+            },
+            AccountMeta::new(worker, false),
+            AccountMeta::new(expected_ata(client), false),
+            AccountMeta::new(vault, false),
+            AccountMeta::new_readonly(spl_token::id(), false),
+        ];
+        if name == "register_worker" {
+            accounts.push(AccountMeta::new_readonly(system_program::id(), false));
+        }
+        assert_eq!(ix.program_id, program);
+        assert_eq!(ix.data, [anchor_sighash(name).as_slice(), args].concat());
+        assert_eq!(ix.accounts, accounts);
+    }
+
+    #[test]
+    fn register_worker_instruction() {
+        let client = test_client();
+        let ix = client.register_worker_instruction(256, 3).unwrap();
+        check_stake(&client, ix, "register_worker", &[3, 0, 1, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn update_worker_instruction() {
+        let client = test_client();
+        let ix = client.update_worker_instruction(Some(3), None).unwrap();
+        check_stake(&client, ix, "update_worker", &[1, 3, 0]);
+    }
+
+    #[test]
+    fn withdraw_stake_instruction() {
+        let client = test_client();
+        let ix = client.withdraw_stake_instruction().unwrap();
+        check_stake(&client, ix, "withdraw_stake", &[]);
+    }
+
+    #[test]
+    fn claim_rewards_instruction() {
+        let client = test_client();
+        let ix = client.claim_rewards_instruction().unwrap();
+        let program = "4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM"
+            .parse::<Pubkey>()
+            .unwrap();
+        let claimant = client.pubkey();
+        let pda = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &program).0;
+        assert_eq!(ix.program_id, program);
+        assert_eq!(ix.data, anchor_sighash("claim_rewards"));
+        assert_eq!(
+            ix.accounts,
+            vec![
+                AccountMeta::new_readonly(claimant, true),
+                AccountMeta::new(pda(&[b"treasury"]), false),
+                AccountMeta::new(pda(&[b"reward", claimant.as_ref()]), false),
+                AccountMeta::new(expected_ata(&client), false),
+                AccountMeta::new(pda(&[b"fee_vault"]), false),
+                AccountMeta::new_readonly(spl_token::id(), false),
+            ]
+        );
+    }
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
