@@ -48,6 +48,7 @@ getrandom = "0.2"
 async-trait = "0.1"
 shellexpand = "3.0"
 serde_yaml = "0.9"
+tempfile = "3"
 
 # Note: ONNX Runtime and Candle dependencies have version conflicts with Solana SDK.
 # The ONNX and Candle detector implementations are included but the actual dependencies
@@ -66,6 +67,9 @@ serde_yaml = "0.9"
 # Image processing (can be used by any detector)
 image = { version = "0.24", optional = true }
 ndarray = { version = "0.15", optional = true }
+
+[dev-dependencies]
+hyper = "0.14"
 
 [features]
 default = []
