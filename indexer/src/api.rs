@@ -10,9 +10,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tantivy::{
-    collector::TopDocs,
-    query::{AllQuery, QueryParser, TermQuery},
-    schema::{IndexRecordOption, Value},
+    collector::{FilterCollector, TopDocs},
+    query::{AllQuery, BooleanQuery, QueryParser, RangeQuery, TermQuery},
+    schema::{Field, IndexRecordOption, Value},
     Index, ReloadPolicy, TantivyDocument,
 };
 use tokio::sync::RwLock;
@@ -164,57 +164,96 @@ fn get_doc_count(index: &Index) -> u64 {
     }
 }
 
+/// Apply all filters before TopDocs selects a page.
+fn list_documents(
+    index: &Index,
+    terms: [(Field, Option<String>); 2],
+    min_reputation: Option<u64>,
+    modality_filter: Option<impl Fn(u64) -> bool + Clone + Send + Sync + 'static>,
+    limit: Option<usize>,
+    offset: Option<usize>,
+) -> Result<Vec<TantivyDocument>, StatusCode> {
+    use std::ops::Bound::{Included, Unbounded};
+
+    let limit = limit.unwrap_or(100).min(1000);
+    let offset = offset.unwrap_or(0);
+    if limit == 0 || offset > 10_000 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let mut filters: Vec<Box<dyn tantivy::query::Query>> = Vec::new();
+    for (field, value) in terms {
+        if let Some(value) = value {
+            let term = tantivy::Term::from_field_text(field, &value);
+            filters.push(Box::new(TermQuery::new(term, IndexRecordOption::Basic)));
+        }
+    }
+    if let Some(min) = min_reputation {
+        let field = index
+            .schema()
+            .get_field("reputation")
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        filters.push(Box::new(RangeQuery::new(
+            Included(tantivy::Term::from_field_u64(field, min)),
+            Unbounded,
+        )));
+    }
+    if filters.is_empty() {
+        filters.push(Box::new(AllQuery));
+    }
+
+    let query = BooleanQuery::intersection(filters);
+    let reader = index
+        .reader()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let searcher = reader.searcher();
+    let page = || TopDocs::with_limit(limit).and_offset(offset).order_by_score();
+    let hits = match modality_filter {
+        Some(filter) => searcher.search(
+            &query,
+            &FilterCollector::new("modalities".into(), filter, page()),
+        ),
+        None => searcher.search(&query, &page()),
+    }
+    .map_err(|e| {
+        error!("Search error: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    hits.into_iter()
+        .map(|(_, address)| {
+            searcher
+                .doc(address)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        })
+        .collect()
+}
+
 /// List requests with optional filters
 async fn list_requests(
     State(state): State<Arc<RwLock<AppState>>>,
     Query(params): Query<RequestQuery>,
 ) -> Result<Json<Vec<RequestResponse>>, StatusCode> {
     let state = state.read().await;
-    let limit = params.limit.unwrap_or(100).min(1000);
-    let offset = params.offset.unwrap_or(0);
-
-    let reader = state
-        .request_index
-        .reader_builder()
-        .reload_policy(ReloadPolicy::OnCommitWithDelay)
-        .try_into()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let searcher = reader.searcher();
-
-    // Build query
-    let query: Box<dyn tantivy::query::Query> = if let Some(status) = &params.status {
-        let term = tantivy::Term::from_field_text(state.request_fields.status, status);
-        Box::new(TermQuery::new(term, IndexRecordOption::Basic))
-    } else {
-        Box::new(AllQuery)
-    };
-
-    // Execute search
-    let top_docs = searcher
-        .search(
-            &query,
-            &TopDocs::with_limit(limit + offset).order_by_score(),
-        )
-        .map_err(|e| {
-            error!("Search error: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-
-    // Convert to response
-    let mut results = Vec::new();
-    for (i, (_score, doc_address)) in top_docs.into_iter().enumerate() {
-        if i < offset {
-            continue;
-        }
-
-        let doc: TantivyDocument = searcher.doc(doc_address).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if let Some(response) = doc_to_request(&doc, &state.request_fields) {
-            results.push(response);
-        }
-    }
-
-    Ok(Json(results))
+    let fields = &state.request_fields;
+    let docs = list_documents(
+        &state.request_index,
+        [
+            (fields.status, params.status),
+            (fields.requester, params.requester),
+        ],
+        None,
+        params
+            .modalities
+            .map(|available| move |required| available & required == required),
+        params.limit,
+        params.offset,
+    )?;
+    Ok(Json(
+        docs.iter()
+            .filter_map(|doc| doc_to_request(doc, fields))
+            .collect(),
+    ))
 }
 
 /// Get a single request by ID
@@ -297,45 +336,25 @@ async fn list_workers(
     Query(params): Query<WorkerQuery>,
 ) -> Result<Json<Vec<WorkerResponse>>, StatusCode> {
     let state = state.read().await;
-    let limit = params.limit.unwrap_or(100).min(1000);
-    let offset = params.offset.unwrap_or(0);
-
-    let reader = state
-        .worker_index
-        .reader_builder()
-        .reload_policy(ReloadPolicy::OnCommitWithDelay)
-        .try_into()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let searcher = reader.searcher();
-
-    let query: Box<dyn tantivy::query::Query> = if let Some(status) = &params.status {
-        let term = tantivy::Term::from_field_text(state.worker_fields.status, status);
-        Box::new(TermQuery::new(term, IndexRecordOption::Basic))
-    } else {
-        Box::new(AllQuery)
-    };
-
-    let top_docs = searcher
-        .search(
-            &query,
-            &TopDocs::with_limit(limit + offset).order_by_score(),
-        )
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let mut results = Vec::new();
-    for (i, (_score, doc_address)) in top_docs.into_iter().enumerate() {
-        if i < offset {
-            continue;
-        }
-
-        let doc: TantivyDocument = searcher.doc(doc_address).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if let Some(response) = doc_to_worker(&doc, &state.worker_fields) {
-            results.push(response);
-        }
-    }
-
-    Ok(Json(results))
+    let fields = &state.worker_fields;
+    let docs = list_documents(
+        &state.worker_index,
+        [
+            (fields.status, params.status),
+            (fields.operator, params.operator),
+        ],
+        params.min_reputation,
+        params
+            .modalities
+            .map(|required| move |available| available & required == required),
+        params.limit,
+        params.offset,
+    )?;
+    Ok(Json(
+        docs.iter()
+            .filter_map(|doc| doc_to_worker(doc, fields))
+            .collect(),
+    ))
 }
 
 /// Get a single worker by operator
@@ -377,45 +396,25 @@ async fn list_models(
     Query(params): Query<ModelQuery>,
 ) -> Result<Json<Vec<ModelResponse>>, StatusCode> {
     let state = state.read().await;
-    let limit = params.limit.unwrap_or(100).min(1000);
-    let offset = params.offset.unwrap_or(0);
-
-    let reader = state
-        .model_index
-        .reader_builder()
-        .reload_policy(ReloadPolicy::OnCommitWithDelay)
-        .try_into()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let searcher = reader.searcher();
-
-    let query: Box<dyn tantivy::query::Query> = if let Some(status) = &params.status {
-        let term = tantivy::Term::from_field_text(state.model_fields.status, status);
-        Box::new(TermQuery::new(term, IndexRecordOption::Basic))
-    } else {
-        Box::new(AllQuery)
-    };
-
-    let top_docs = searcher
-        .search(
-            &query,
-            &TopDocs::with_limit(limit + offset).order_by_score(),
-        )
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let mut results = Vec::new();
-    for (i, (_score, doc_address)) in top_docs.into_iter().enumerate() {
-        if i < offset {
-            continue;
-        }
-
-        let doc: TantivyDocument = searcher.doc(doc_address).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if let Some(response) = doc_to_model(&doc, &state.model_fields) {
-            results.push(response);
-        }
-    }
-
-    Ok(Json(results))
+    let fields = &state.model_fields;
+    let docs = list_documents(
+        &state.model_index,
+        [
+            (fields.status, params.status),
+            (fields.developer, params.developer),
+        ],
+        None,
+        params
+            .modalities
+            .map(|required| move |available| available & required == required),
+        params.limit,
+        params.offset,
+    )?;
+    Ok(Json(
+        docs.iter()
+            .filter_map(|doc| doc_to_model(doc, fields))
+            .collect(),
+    ))
 }
 
 /// Get a single model by ID
@@ -555,23 +554,4 @@ fn get_i64_field(doc: &TantivyDocument, field: tantivy::schema::Field) -> Option
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::schema::{build_model_schema, build_request_schema, build_worker_schema};
-
-    #[test]
-    fn router_accepts_dynamic_and_search_routes() {
-        let (requests, request_fields) = build_request_schema();
-        let (workers, worker_fields) = build_worker_schema();
-        let (models, model_fields) = build_model_schema();
-        let state = AppState {
-            request_index: Index::create_in_ram(requests),
-            worker_index: Index::create_in_ram(workers),
-            model_index: Index::create_in_ram(models),
-            request_fields,
-            worker_fields,
-            model_fields,
-        };
-        let _router = create_router(Arc::new(RwLock::new(state)));
-    }
-}
+mod tests;
