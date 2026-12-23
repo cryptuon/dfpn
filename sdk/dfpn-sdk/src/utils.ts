@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { PublicKey } from '@solana/web3.js';
 import { Modality } from './types';
-import { MODALITY_FLAGS } from './constants';
+import { MODALITY_FLAGS, PROGRAM_IDS, SEEDS } from './constants';
 
 /**
  * Compute SHA-256 hash of content
@@ -168,6 +168,23 @@ export function deriveRequestPDA(
 
   return PublicKey.findProgramAddressSync(
     [Buffer.from('request'), Buffer.from(contentHash), nonceBuffer],
+    programId
+  );
+}
+
+/**
+ * Derive the marketplace token escrow for a single request.
+ */
+export function deriveFeeEscrowPDA(
+  contentHash: Uint8Array,
+  nonce: bigint,
+  programId: PublicKey = PROGRAM_IDS.analysisMarketplace
+): [PublicKey, number] {
+  const nonceBuffer = Buffer.alloc(8);
+  nonceBuffer.writeBigUInt64LE(nonce);
+
+  return PublicKey.findProgramAddressSync(
+    [SEEDS.feeVault, SEEDS.request, Buffer.from(contentHash), nonceBuffer],
     programId
   );
 }

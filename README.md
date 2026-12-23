@@ -107,12 +107,18 @@ The `content-registry` program records media hashes and provenance claims, and `
 | Worker daemon: poll, commit, reveal | 🚧 in progress | [#7](https://github.com/cryptuon/dfpn/issues/7), [#13](https://github.com/cryptuon/dfpn/issues/13) |
 | Wrappers for four open-source detectors | 🚧 in progress (weights fetched separately) | [`models/`](models/), [#15](https://github.com/cryptuon/dfpn/issues/15) |
 | Indexer REST API (Axum + Tantivy) | 🚧 in progress (event matching broken) | [#12](https://github.com/cryptuon/dfpn/issues/12) |
-| TypeScript SDK | 🚧 in progress (instruction builders wrong) | [#22](https://github.com/cryptuon/dfpn/issues/22) |
+| TypeScript SDK | 🚧 in progress (instruction builders tested offline) | [SDK tests](sdk/dfpn-sdk/test/) |
 | Vue dashboard | ✅ builds | [`dashboard/`](dashboard/) |
 | End-to-end localnet demo | 📋 planned | [#38](https://github.com/cryptuon/dfpn/issues/38) |
 | Reproducible accuracy and latency benchmark | 📋 planned | [#16](https://github.com/cryptuon/dfpn/issues/16) |
 | C2PA Content Credentials alongside detection | 📋 planned | [#17](https://github.com/cryptuon/dfpn/issues/17) |
 | Python SDK | 📋 planned | [#18](https://github.com/cryptuon/dfpn/issues/18) |
+
+The TypeScript SDK exposes `deriveFeeEscrowPDA(contentHash, nonce)` for the per-request escrow.
+`DFPNClient` reads the mint from the rewards treasury and fetches the stored request on cancellation.
+For direct instruction builders, pass the escrow as `feeVault` on create and cancel, and supply
+`dfpnMint` on create. Finalization takes `feeEscrow`, the rewards `feeVault` and `epochConfig`.
+Claims also require the rewards `feeVault`. Reveals no longer take `workerAccount`.
 
 ## Quick start
 
