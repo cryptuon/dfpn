@@ -48,3 +48,6 @@ borsh = "0.10"
 base64 = "0.21"
 chrono = { version = "0.4", features = ["serde"] }
 hex = "0.4"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
