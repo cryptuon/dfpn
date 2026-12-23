@@ -5,6 +5,7 @@ declare_id!("11111111111111111111111111111111");
 /// Media type for content registration
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
+#[borsh(use_discriminant = true)]
 pub enum MediaType {
     Image = 0,
     Video = 1,
@@ -57,6 +58,7 @@ impl Modalities {
 /// Verdict from analysis
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
+#[borsh(use_discriminant = true)]
 pub enum Verdict {
     Authentic = 0,
     Manipulated = 1,
@@ -130,6 +132,7 @@ impl Default for RequestStatus {
 /// Reason for opening a dispute
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
+#[borsh(use_discriminant = true)]
 pub enum DisputeReason {
     /// Worker submitted invalid/fabricated result
     InvalidResult = 0,
@@ -169,6 +172,7 @@ impl Default for DisputeStatus {
 /// Consensus type for finalized requests
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
+#[borsh(use_discriminant = true)]
 pub enum ConsensusType {
     /// All workers agreed
     Unanimous = 0,
@@ -575,6 +579,22 @@ pub mod utils {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protocol_enum_tags_match_wire_format() {
+        fn check<T: AnchorSerialize + AnchorDeserialize + PartialEq + std::fmt::Debug>(
+            value: T,
+            tag: u8,
+        ) {
+            assert_eq!(borsh::to_vec(&value).unwrap(), [tag]);
+            assert_eq!(T::deserialize(&mut &[tag][..]).unwrap(), value);
+        }
+
+        check(MediaType::Audio, 2);
+        check(Verdict::Manipulated, 1);
+        check(DisputeReason::Other, 5);
+        check(ConsensusType::Single, 3);
+    }
 
     #[test]
     fn test_modalities() {

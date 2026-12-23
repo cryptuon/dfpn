@@ -54,7 +54,7 @@ pub mod analysis_marketplace {
             to: ctx.accounts.fee_escrow.to_account_info(),
             authority: ctx.accounts.requester.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
         token::transfer(cpi_ctx, fee_amount)?;
 
@@ -286,7 +286,7 @@ pub mod analysis_marketplace {
             to: ctx.accounts.fee_vault.to_account_info(),
             authority: ctx.accounts.request_account.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, fee_amount)?;
 
@@ -367,7 +367,7 @@ pub mod analysis_marketplace {
             to: ctx.accounts.fee_destination.to_account_info(),
             authority: ctx.accounts.request_account.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, fee_amount)?;
 
@@ -436,7 +436,7 @@ pub mod analysis_marketplace {
                 to: ctx.accounts.fee_destination.to_account_info(),
                 authority: ctx.accounts.request_account.to_account_info(),
             };
-            let cpi_program = ctx.accounts.token_program.to_account_info();
+            let cpi_program = ctx.accounts.token_program.key();
             let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
             token::transfer(cpi_ctx, refund_amount)?;
         }
@@ -482,7 +482,7 @@ pub mod analysis_marketplace {
             to: ctx.accounts.dispute_escrow.to_account_info(),
             authority: ctx.accounts.challenger.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
         token::transfer(cpi_ctx, constants::MIN_DISPUTE_STAKE)?;
 
@@ -562,7 +562,7 @@ pub mod analysis_marketplace {
                 to: ctx.accounts.challenger_token_account.to_account_info(),
                 authority: ctx.accounts.dispute_account.to_account_info(),
             };
-            let cpi_program = ctx.accounts.token_program.to_account_info();
+            let cpi_program = ctx.accounts.token_program.key();
             let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
             token::transfer(cpi_ctx, dispute_stake)?;
 
@@ -593,7 +593,7 @@ pub mod analysis_marketplace {
                 to: ctx.accounts.treasury_vault.to_account_info(),
                 authority: ctx.accounts.dispute_account.to_account_info(),
             };
-            let cpi_program = ctx.accounts.token_program.to_account_info();
+            let cpi_program = ctx.accounts.token_program.key();
             let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
             token::transfer(cpi_ctx, dispute_stake)?;
 
@@ -665,7 +665,7 @@ pub mod analysis_marketplace {
             to: ctx.accounts.challenger_token_account.to_account_info(),
             authority: ctx.accounts.dispute_account.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, dispute_stake)?;
 

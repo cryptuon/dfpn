@@ -12,7 +12,7 @@ impl CommitReveal {
     /// Generate random salt for commitment
     pub fn generate_salt() -> [u8; 16] {
         let mut salt = [0u8; 16];
-        getrandom::getrandom(&mut salt).expect("Failed to generate random salt");
+        getrandom::fill(&mut salt).expect("Failed to generate random salt");
         salt
     }
 

@@ -1,9 +1,9 @@
 //! Solana event subscriber for DFPN programs
 
 use anyhow::Result;
-use solana_client::rpc_client::RpcClient;
+use solana_rpc_client::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
-use solana_transaction_status::EncodedTransactionWithStatusMeta;
+use solana_transaction_status_client_types::EncodedTransactionWithStatusMeta;
 use std::str::FromStr;
 use std::sync::Arc;
 use tokio::sync::mpsc;

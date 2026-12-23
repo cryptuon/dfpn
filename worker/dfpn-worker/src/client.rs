@@ -2,7 +2,7 @@
 
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
-use solana_client::rpc_client::RpcClient;
+use solana_rpc_client::rpc_client::RpcClient;
 use solana_sdk::{
     commitment_config::CommitmentConfig,
     instruction::{AccountMeta, Instruction},
