@@ -62,7 +62,7 @@ worker:
 | `worker.modalities` | list | -- | Detection modalities this node can process. Must match the models configured below. |
 | `worker.min_fee` | integer | `1000000` | Minimum fee in lamports to accept a task (1,000,000 = 0.001 SOL) |
 | `worker.max_concurrent` | integer | `4` | Maximum tasks processed in parallel. Reduce for CPU or low-VRAM GPUs. |
-| `worker.task_timeout` | integer | `300` | Seconds before a task is considered timed out |
+| `worker.task_timeout` | integer | `300` | Time limit in seconds for media download, verification and inference. The worker stops the detector and skips the commit on timeout. |
 | `worker.poll_interval_ms` | integer | `5000` | How often to poll for new tasks (milliseconds) |
 
 ### Models
@@ -117,7 +117,7 @@ storage:
 |-----|------|---------|-------------|
 | `storage.temp_dir` | string | `/tmp/dfpn` | Directory for downloaded media files |
 | `storage.max_file_size_mb` | integer | `500` | Maximum file size to process (MB) |
-| `storage.cleanup_after_seconds` | integer | `3600` | Remove temporary files after this many seconds |
+| `storage.cleanup_after_seconds` | integer | `3600` | At startup, remove leftover `.media` files at least this many seconds old. The worker removes each download when inference finishes or the task fails. |
 
 ### Monitoring
 
