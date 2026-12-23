@@ -26,7 +26,7 @@ import {
   AuditTrail,
 } from './types';
 import { PROGRAM_IDS, SEEDS } from './constants';
-import { deriveRequestPDA, deriveContentPDA, deriveWorkerPDA, deriveRewardPDA } from './utils';
+import { deriveRequestPDA, deriveFeeEscrowPDA, deriveContentPDA, deriveWorkerPDA, deriveRewardPDA } from './utils';
 import {
   createRequestInstruction,
   commitResultInstruction,
@@ -135,9 +135,9 @@ export class DFPNClient {
       this.wallet.publicKey
     );
 
-    // Derive fee vault PDA
-    const [feeVault] = PublicKey.findProgramAddressSync(
-      [SEEDS.feeVault, requestPDA.toBuffer()],
+    const [feeVault] = deriveFeeEscrowPDA(
+      params.contentHash,
+      nonce,
       this.programIds.analysisMarketplace
     );
 
@@ -149,6 +149,7 @@ export class DFPNClient {
         requester: this.wallet.publicKey,
         request: requestPDA,
         feeSource,
+        dfpnMint,
         feeVault,
         contentHash: params.contentHash,
         storageUri: params.storageUri,
@@ -309,8 +310,13 @@ export class DFPNClient {
       this.wallet.publicKey
     );
 
-    const [feeVault] = PublicKey.findProgramAddressSync(
-      [SEEDS.feeVault, requestId.toBuffer()],
+    const request = await this.getRequest(requestId);
+    if (!request) {
+      throw new Error('Request not found');
+    }
+    const [feeVault] = deriveFeeEscrowPDA(
+      request.contentHash,
+      request.nonce,
       this.programIds.analysisMarketplace
     );
 
@@ -537,12 +543,18 @@ export class DFPNClient {
       this.programIds.rewards
     );
 
+    const [feeVault] = PublicKey.findProgramAddressSync(
+      [SEEDS.feeVault],
+      this.programIds.rewards
+    );
+
     const tx = new Transaction();
     tx.add(
       claimRewardsInstruction({
         claimant: this.wallet.publicKey,
         rewardAccount: rewardPDA,
         tokenDestination,
+        feeVault,
         treasury,
       })
     );
@@ -563,15 +575,17 @@ export class DFPNClient {
    * Get DFPN token mint
    */
   private async getDfpnMint(): Promise<PublicKey> {
-    // In production, this would be read from a config or the treasury account
-    // For now, return a placeholder
     const [treasury] = PublicKey.findProgramAddressSync(
       [SEEDS.treasury],
       this.programIds.rewards
     );
 
-    // TODO: Fetch treasury account and read mint field
-    return new PublicKey('DFPNmint11111111111111111111111111111111111');
+    const account = await this.connection.getAccountInfo(treasury);
+    // Treasury starts with the Anchor discriminator, authority, then DFPN mint.
+    if (!account || !account.owner.equals(this.programIds.rewards) || account.data.length < 72) {
+      throw new Error('Missing or invalid rewards treasury');
+    }
+    return new PublicKey(account.data.subarray(40, 72));
   }
 
   /**

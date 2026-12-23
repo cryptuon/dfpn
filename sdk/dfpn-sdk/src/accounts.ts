@@ -48,7 +48,7 @@ export function deserializeAnalysisRequest(
   offset += 32;
 
   const storageUri = decodeString(data, offset);
-  offset += 4 + storageUri.length;
+  offset += 4 + Buffer.byteLength(storageUri);
 
   const requiredModalitiesBits = data.readUInt8(offset);
   offset += 1;

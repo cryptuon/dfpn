@@ -68,6 +68,7 @@ export {
   parseDfpn,
   deriveContentPDA,
   deriveRequestPDA,
+  deriveFeeEscrowPDA,
   deriveWorkerPDA,
   deriveModelPDA,
   deriveRewardPDA,

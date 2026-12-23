@@ -11,7 +11,7 @@
     "build": "tsc",
     "clean": "rm -rf dist",
     "lint": "eslint src --ext .ts",
-    "test": "npm run build && node --test test/constants.test.cjs",
+    "test": "npm run build && node --test test/*.test.cjs",
     "prepublishOnly": "npm run build"
   },
   "keywords": [

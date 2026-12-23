@@ -5,41 +5,47 @@
  * They use manual instruction encoding to avoid IDL dependencies.
  */
 
+import { createHash } from 'crypto';
 import {
   PublicKey,
+  SYSVAR_RENT_PUBKEY,
   TransactionInstruction,
   SystemProgram,
 } from '@solana/web3.js';
 import { TOKEN_PROGRAM_ID } from '@solana/spl-token';
 
-import { PROGRAM_IDS, SEEDS } from './constants';
+import { PROGRAM_IDS } from './constants';
 import { Modality, MediaType } from './types';
 import { modalitiesToBits } from './utils';
 
 // Discriminators (first 8 bytes of SHA256 hash of "global:<instruction_name>")
-const DISCRIMINATORS = {
+function discriminator(name: string): Buffer {
+  return createHash('sha256').update(`global:${name}`).digest().subarray(0, 8);
+}
+
+export const DISCRIMINATORS = {
   // Analysis Marketplace
-  createRequest: Buffer.from([0x18, 0x1e, 0xc8, 0x28, 0x05, 0x1c, 0x07, 0x77]),
-  commitResult: Buffer.from([0xd3, 0x2b, 0x3f, 0x8a, 0x6c, 0x1e, 0x9e, 0x7a]),
-  revealResult: Buffer.from([0x8f, 0x7e, 0x4a, 0x2d, 0x1c, 0x3b, 0x9e, 0x5f]),
-  finalizeRequest: Buffer.from([0xa2, 0x5e, 0x7c, 0x4f, 0x3d, 0x8a, 0x1b, 0x6e]),
-  cancelRequest: Buffer.from([0xc4, 0x3f, 0x2e, 0x1d, 0x5a, 0x7b, 0x9c, 0x8f]),
+  createRequest: discriminator('create_request'),
+  commitResult: discriminator('commit_result'),
+  revealResult: discriminator('reveal_result'),
+  finalizeRequest: discriminator('finalize_request'),
+  cancelRequest: discriminator('cancel_request'),
 
   // Content Registry
-  registerContent: Buffer.from([0x12, 0x3a, 0x5b, 0x7c, 0x9d, 0xe1, 0xf2, 0x34]),
+  registerContent: discriminator('register_content'),
 
   // Worker Registry
-  registerWorker: Buffer.from([0x23, 0x4b, 0x6c, 0x8d, 0xae, 0xf2, 0x13, 0x45]),
-  updateWorker: Buffer.from([0x34, 0x5c, 0x7d, 0x9e, 0xbf, 0x13, 0x24, 0x56]),
-  requestUnstake: Buffer.from([0x45, 0x6d, 0x8e, 0xaf, 0xc1, 0x24, 0x35, 0x67]),
-  withdrawStake: Buffer.from([0x56, 0x7e, 0x9f, 0xb1, 0xd2, 0x35, 0x46, 0x78]),
+  registerWorker: discriminator('register_worker'),
+  updateWorker: discriminator('update_worker'),
+  requestUnstake: discriminator('request_unstake'),
+  withdrawStake: discriminator('withdraw_stake'),
 
   // Model Registry
-  registerModel: Buffer.from([0x67, 0x8f, 0xa1, 0xc2, 0xe3, 0x46, 0x57, 0x89]),
-  updateModel: Buffer.from([0x78, 0xa1, 0xb2, 0xd3, 0xf4, 0x57, 0x68, 0x9a]),
+  registerModel: discriminator('register_model'),
+  updateModel: discriminator('update_model'),
 
   // Rewards
-  claimRewards: Buffer.from([0x89, 0xb2, 0xc3, 0xe4, 0x15, 0x68, 0x79, 0xab]),
+  claimRewards: discriminator('claim_rewards'),
 };
 
 /**
@@ -50,6 +56,7 @@ export function createRequestInstruction(params: {
   request: PublicKey;
   feeSource: PublicKey;
   feeVault: PublicKey;
+  dfpnMint: PublicKey;
   contentHash: Uint8Array;
   storageUri: string;
   modalities: Modality[];
@@ -63,6 +70,7 @@ export function createRequestInstruction(params: {
     request,
     feeSource,
     feeVault,
+    dfpnMint,
     contentHash,
     storageUri,
     modalities,
@@ -73,7 +81,6 @@ export function createRequestInstruction(params: {
   } = params;
 
   // Encode instruction data
-  const storageUriBuffer = Buffer.from(storageUri);
   const modalityBits = modalitiesToBits(modalities);
 
   const data = Buffer.concat([
@@ -93,8 +100,10 @@ export function createRequestInstruction(params: {
       { pubkey: request, isSigner: false, isWritable: true },
       { pubkey: feeSource, isSigner: false, isWritable: true },
       { pubkey: feeVault, isSigner: false, isWritable: true },
+      { pubkey: dfpnMint, isSigner: false, isWritable: false },
       { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      { pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_IDS.analysisMarketplace,
     data,
@@ -121,8 +130,8 @@ export function commitResultInstruction(params: {
   return new TransactionInstruction({
     keys: [
       { pubkey: worker, isSigner: true, isWritable: true },
-      { pubkey: workerAccount, isSigner: false, isWritable: false },
       { pubkey: request, isSigner: false, isWritable: true },
+      { pubkey: workerAccount, isSigner: false, isWritable: false },
       { pubkey: commit, isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
@@ -136,7 +145,6 @@ export function commitResultInstruction(params: {
  */
 export function revealResultInstruction(params: {
   worker: PublicKey;
-  workerAccount: PublicKey;
   request: PublicKey;
   commit: PublicKey;
   reveal: PublicKey;
@@ -148,7 +156,6 @@ export function revealResultInstruction(params: {
 }): TransactionInstruction {
   const {
     worker,
-    workerAccount,
     request,
     commit,
     reveal,
@@ -170,11 +177,10 @@ export function revealResultInstruction(params: {
   return new TransactionInstruction({
     keys: [
       { pubkey: worker, isSigner: true, isWritable: true },
-      { pubkey: workerAccount, isSigner: false, isWritable: true },
       { pubkey: request, isSigner: false, isWritable: true },
       { pubkey: commit, isSigner: false, isWritable: true },
       { pubkey: reveal, isSigner: false, isWritable: true },
-      { pubkey: model, isSigner: false, isWritable: true },
+      { pubkey: model, isSigner: false, isWritable: false },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_IDS.analysisMarketplace,
@@ -190,17 +196,22 @@ export function finalizeRequestInstruction(params: {
   request: PublicKey;
   feeVault: PublicKey;
   treasury: PublicKey;
+  feeEscrow: PublicKey;
+  epochConfig: PublicKey;
   reveals: PublicKey[];
 }): TransactionInstruction {
-  const { authority, request, feeVault, treasury, reveals } = params;
+  const { authority, request, feeEscrow, feeVault, treasury, epochConfig, reveals } = params;
 
   const data = DISCRIMINATORS.finalizeRequest;
 
   const keys = [
     { pubkey: authority, isSigner: true, isWritable: true },
     { pubkey: request, isSigner: false, isWritable: true },
+    { pubkey: feeEscrow, isSigner: false, isWritable: true },
     { pubkey: feeVault, isSigner: false, isWritable: true },
     { pubkey: treasury, isSigner: false, isWritable: true },
+    { pubkey: epochConfig, isSigner: false, isWritable: true },
+    { pubkey: PROGRAM_IDS.rewards, isSigner: false, isWritable: false },
     { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
     // Add reveal accounts as remaining accounts
     ...reveals.map((reveal) => ({
@@ -232,7 +243,7 @@ export function cancelRequestInstruction(params: {
 
   return new TransactionInstruction({
     keys: [
-      { pubkey: requester, isSigner: true, isWritable: true },
+      { pubkey: requester, isSigner: true, isWritable: false },
       { pubkey: request, isSigner: false, isWritable: true },
       { pubkey: feeVault, isSigner: false, isWritable: true },
       { pubkey: feeDestination, isSigner: false, isWritable: true },
@@ -318,17 +329,19 @@ export function claimRewardsInstruction(params: {
   rewardAccount: PublicKey;
   tokenDestination: PublicKey;
   treasury: PublicKey;
+  feeVault: PublicKey;
 }): TransactionInstruction {
-  const { claimant, rewardAccount, tokenDestination, treasury } = params;
+  const { claimant, rewardAccount, tokenDestination, treasury, feeVault } = params;
 
   const data = DISCRIMINATORS.claimRewards;
 
   return new TransactionInstruction({
     keys: [
-      { pubkey: claimant, isSigner: true, isWritable: true },
+      { pubkey: claimant, isSigner: true, isWritable: false },
+      { pubkey: treasury, isSigner: false, isWritable: true },
       { pubkey: rewardAccount, isSigner: false, isWritable: true },
       { pubkey: tokenDestination, isSigner: false, isWritable: true },
-      { pubkey: treasury, isSigner: false, isWritable: true },
+      { pubkey: feeVault, isSigner: false, isWritable: true },
       { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
     ],
     programId: PROGRAM_IDS.rewards,
