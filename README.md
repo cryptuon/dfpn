@@ -151,6 +151,10 @@ cargo run --release -p dfpn-worker -- --config config.yaml start   # config-cpu.
 cd documentation && mkdocs serve
 ```
 
+The worker accepts direct HTTPS media URLs that resolve to public addresses. It skips proxies and refuses
+redirects. Set `storage.state_dir` (default `~/.local/state/dfpn`) to a private, persistent directory.
+It holds the salts and results needed to resume pending reveals after a restart with the same network and wallet.
+
 Not in CI yet: `anchor build` / `anchor test` (needs the Anchor CLI and a local validator; `tests/dfpn.ts` is out of
 sync with the programs, [#11](https://github.com/cryptuon/dfpn/issues/11)), and the Python model wrappers (need
 PyTorch and downloaded weights).
