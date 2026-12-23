@@ -31,7 +31,7 @@ pub mod worker_registry {
             to: ctx.accounts.stake_vault.to_account_info(),
             authority: ctx.accounts.operator.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
         token::transfer(cpi_ctx, stake_amount)?;
 
@@ -79,7 +79,7 @@ pub mod worker_registry {
                     to: ctx.accounts.stake_vault.to_account_info(),
                     authority: ctx.accounts.operator.to_account_info(),
                 };
-                let cpi_program = ctx.accounts.token_program.to_account_info();
+                let cpi_program = ctx.accounts.token_program.key();
                 let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
                 token::transfer(cpi_ctx, amount)?;
 
@@ -211,7 +211,7 @@ pub mod worker_registry {
             to: ctx.accounts.stake_destination.to_account_info(),
             authority: ctx.accounts.stake_vault.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, amount)?;
 
@@ -303,7 +303,7 @@ pub mod worker_registry {
             to: ctx.accounts.treasury_vault.to_account_info(),
             authority: ctx.accounts.stake_vault.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, slash_amount)?;
 

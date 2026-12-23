@@ -128,12 +128,12 @@ pub fn create_router(state: Arc<RwLock<AppState>>) -> Router {
     Router::new()
         .route("/health", get(health_check))
         .route("/requests", get(list_requests))
-        .route("/requests/:id", get(get_request))
+        .route("/requests/{id}", get(get_request))
         .route("/requests/search", get(search_requests))
         .route("/workers", get(list_workers))
-        .route("/workers/:operator", get(get_worker))
+        .route("/workers/{operator}", get(get_worker))
         .route("/models", get(list_models))
-        .route("/models/:id", get(get_model))
+        .route("/models/{id}", get(get_model))
         .route("/models/search", get(search_models))
         .with_state(state)
 }
@@ -192,7 +192,10 @@ async fn list_requests(
 
     // Execute search
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(limit + offset))
+        .search(
+            &query,
+            &TopDocs::with_limit(limit + offset).order_by_score(),
+        )
         .map_err(|e| {
             error!("Search error: {}", e);
             StatusCode::INTERNAL_SERVER_ERROR
@@ -234,7 +237,7 @@ async fn get_request(
     let query = TermQuery::new(term, IndexRecordOption::Basic);
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(1))
+        .search(&query, &TopDocs::with_limit(1).order_by_score())
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if let Some((_score, doc_address)) = top_docs.into_iter().next() {
@@ -274,7 +277,7 @@ async fn search_requests(
         .map_err(|_| StatusCode::BAD_REQUEST)?;
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(limit))
+        .search(&query, &TopDocs::with_limit(limit).order_by_score())
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let mut results = Vec::new();
@@ -314,7 +317,10 @@ async fn list_workers(
     };
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(limit + offset))
+        .search(
+            &query,
+            &TopDocs::with_limit(limit + offset).order_by_score(),
+        )
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let mut results = Vec::new();
@@ -352,7 +358,7 @@ async fn get_worker(
     let query = TermQuery::new(term, IndexRecordOption::Basic);
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(1))
+        .search(&query, &TopDocs::with_limit(1).order_by_score())
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if let Some((_score, doc_address)) = top_docs.into_iter().next() {
@@ -391,7 +397,10 @@ async fn list_models(
     };
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(limit + offset))
+        .search(
+            &query,
+            &TopDocs::with_limit(limit + offset).order_by_score(),
+        )
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let mut results = Vec::new();
@@ -429,7 +438,7 @@ async fn get_model(
     let query = TermQuery::new(term, IndexRecordOption::Basic);
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(1))
+        .search(&query, &TopDocs::with_limit(1).order_by_score())
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if let Some((_score, doc_address)) = top_docs.into_iter().next() {
@@ -469,7 +478,7 @@ async fn search_models(
         .map_err(|_| StatusCode::BAD_REQUEST)?;
 
     let top_docs = searcher
-        .search(&query, &TopDocs::with_limit(limit))
+        .search(&query, &TopDocs::with_limit(limit).order_by_score())
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let mut results = Vec::new();
@@ -543,4 +552,26 @@ fn get_u64_field(doc: &TantivyDocument, field: tantivy::schema::Field) -> Option
 
 fn get_i64_field(doc: &TantivyDocument, field: tantivy::schema::Field) -> Option<i64> {
     doc.get_first(field).and_then(|v| v.as_i64())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::{build_model_schema, build_request_schema, build_worker_schema};
+
+    #[test]
+    fn router_accepts_dynamic_and_search_routes() {
+        let (requests, request_fields) = build_request_schema();
+        let (workers, worker_fields) = build_worker_schema();
+        let (models, model_fields) = build_model_schema();
+        let state = AppState {
+            request_index: Index::create_in_ram(requests),
+            worker_index: Index::create_in_ram(workers),
+            model_index: Index::create_in_ram(models),
+            request_fields,
+            worker_fields,
+            model_fields,
+        };
+        let _router = create_router(Arc::new(RwLock::new(state)));
+    }
 }

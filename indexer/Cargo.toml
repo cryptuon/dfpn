@@ -15,8 +15,8 @@ path = "src/main.rs"
 [dependencies]
 # Solana
 solana-sdk = "2.3"
-solana-client = "1.18"
-solana-transaction-status = "1.18"
+solana-rpc-client = "2.3"
+solana-transaction-status-client-types = "2.3"
 
 # Full-text search
 tantivy = "0.27"

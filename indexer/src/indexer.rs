@@ -1,7 +1,7 @@
 //! Tantivy indexer for DFPN events
 
 use anyhow::Result;
-use solana_client::rpc_client::RpcClient;
+use solana_rpc_client::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use std::path::Path;
 use std::str::FromStr;

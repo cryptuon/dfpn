@@ -11,8 +11,7 @@ path = "src/main.rs"
 [dependencies]
 # Solana
 solana-sdk = "2.3"
-solana-client = "1.18"
-anchor-client = "0.30.1"
+solana-rpc-client = "2.3"
 
 # Async runtime
 tokio.workspace = true

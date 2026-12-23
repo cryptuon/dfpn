@@ -61,7 +61,7 @@ pub mod rewards {
             to: ctx.accounts.fee_vault.to_account_info(),
             authority: ctx.accounts.depositor.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
         token::transfer(cpi_ctx, amount)?;
 
@@ -157,7 +157,7 @@ pub mod rewards {
             to: ctx.accounts.destination.to_account_info(),
             authority: ctx.accounts.fee_vault.to_account_info(),
         };
-        let cpi_program = ctx.accounts.token_program.to_account_info();
+        let cpi_program = ctx.accounts.token_program.key();
         let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer_seeds);
         token::transfer(cpi_ctx, amount)?;
 
