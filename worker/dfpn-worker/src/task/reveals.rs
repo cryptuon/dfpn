@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use std::{collections::HashMap, fs, path::PathBuf};
 use tempfile::NamedTempFile;
-use tracing::{info, warn};
+use tracing::warn;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct PendingReveal {
     pub result: AnalysisResult,
     pub salt: [u8; 16],
@@ -54,28 +54,39 @@ impl RevealStore {
         self.entries.contains_key(id)
     }
 
-    pub async fn process_due(
-        &mut self,
-        now: i64,
-        submit: impl AsyncFn(&Pubkey, &PendingReveal) -> Result<()>,
-    ) -> Result<()> {
-        let mut completed = Vec::new();
-        for (id, pending) in &self.entries {
-            if now >= pending.deadline {
-                warn!("Reveal window closed for {id}");
-            } else if now < pending.commit_deadline {
-                continue;
-            } else if let Err(e) = submit(id, pending).await {
-                warn!("Reveal failed for {id}: {e}");
-                continue;
-            } else {
-                info!("Successfully revealed result for {id}");
-            }
-            completed.push(*id);
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Drop records whose reveal window has closed and return copies of those
+    /// whose commit window has closed, ready to reveal.
+    pub fn take_due(&mut self, now: i64) -> Result<Vec<(Pubkey, PendingReveal)>> {
+        let expired: Vec<Pubkey> = self
+            .entries
+            .iter()
+            .filter(|(_, pending)| now >= pending.deadline)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in expired {
+            warn!("Reveal window closed for {id}");
+            self.remove(&id)?;
         }
-        for id in completed {
+        Ok(self
+            .entries
+            .iter()
+            .filter(|(_, pending)| now >= pending.commit_deadline)
+            .map(|(id, pending)| (*id, pending.clone()))
+            .collect())
+    }
+
+    /// Forget a record once it is revealed or can no longer be revealed.
+    pub fn remove(&mut self, id: &Pubkey) -> Result<()> {
+        if self.entries.remove(id).is_some() {
             fs::remove_file(self.dir.join(format!("{id}.json")))?;
-            self.entries.remove(&id);
         }
         Ok(())
     }
@@ -111,37 +122,31 @@ mod tests {
         let hash = CommitReveal::compute_commitment(&pending.result, &pending.salt, &worker, &id);
         open()?.save(id, pending)?;
         assert!(open()?.save(id, record([2; 16])).is_err());
-        let mut restarted = open()?;
-        restarted
-            .process_due(99, async |_, _| panic!("too early"))
-            .await?;
-        restarted
-            .process_due(100, async |_, _| anyhow::bail!("RPC unavailable"))
-            .await?;
+        assert!(open()?.take_due(99)?.is_empty());
+        // Taking due records leaves them on disk until a reveal succeeds.
+        assert_eq!(open()?.take_due(100)?.len(), 1);
         assert!(open()?.contains(&id));
-        open()?
-            .process_due(101, async |request, saved| {
-                assert_eq!(request, &id);
-                assert!(CommitReveal::verify_commitment(
-                    &saved.result,
-                    &saved.salt,
-                    &worker,
-                    request,
-                    &hash
-                ));
-                assert_eq!(saved.model_pubkey, model);
-                assert_eq!(saved.model_id, "test");
-                assert_eq!((saved.commit_deadline, saved.deadline), (100, 200));
-                Ok(())
-            })
-            .await?;
-        assert!(open()?.entries.is_empty());
+        let mut restarted = open()?;
+        let due = restarted.take_due(101)?;
+        assert_eq!(due.len(), 1);
+        let (request, saved) = due[0].clone();
+        assert_eq!(request, id);
+        assert!(CommitReveal::verify_commitment(
+            &saved.result,
+            &saved.salt,
+            &worker,
+            &request,
+            &hash
+        ));
+        assert_eq!(saved.model_pubkey, model);
+        assert_eq!(saved.model_id, "test");
+        assert_eq!((saved.commit_deadline, saved.deadline), (100, 200));
+        restarted.remove(&request)?;
+        assert!(open()?.is_empty());
 
         open()?.save(id, record([3; 16]))?;
-        open()?
-            .process_due(200, async |_, _| panic!("too late"))
-            .await?;
-        assert!(open()?.entries.is_empty());
+        assert!(open()?.take_due(200)?.is_empty());
+        assert!(open()?.is_empty());
         Ok(())
     }
 }
