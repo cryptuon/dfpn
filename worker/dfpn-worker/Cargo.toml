@@ -10,8 +10,8 @@ path = "src/main.rs"
 
 [dependencies]
 # Solana
-solana-sdk = "2.3"
-solana-rpc-client = "2.3"
+solana-sdk = "5.0"
+solana-rpc-client = "3.1"
 
 # Async runtime
 tokio.workspace = true
@@ -47,7 +47,7 @@ base64.workspace = true
 dfpn-shared = { path = "../../programs/shared", features = ["cpi"] }
 
 # Additional
-getrandom = "0.3"
+getrandom = "0.4"
 async-trait = "0.1"
 futures-util = "0.3"
 shellexpand = "3.0"
