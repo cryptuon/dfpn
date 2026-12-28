@@ -10,16 +10,16 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "@astrojs/vue": "^7.1.7",
-    "@astrojs/node": "^11.2.1",
+    "@astrojs/node": "^11.2.2",
     "@astrojs/sitemap": "^3.7.8",
-    "@astrojs/mdx": "^8.2.0",
+    "@astrojs/mdx": "^8.2.1",
     "@astrojs/rss": "^4.0.20",
     "vue": "^3.5.48",
     "pinia": "^4.1.1",
     "@solana/web3.js": "^3.2.1",
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "vue-chartjs": "^5.3.7",
     "dayjs": "^1.11.23"
   },
