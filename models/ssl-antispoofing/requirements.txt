@@ -2,20 +2,20 @@
 # Based on SSL Anti-spoofing (wav2vec 2.0 / XLSR)
 
 # Core ML
-torch>=1.8.1
-torchaudio>=0.8.1
+torch>=2.16.0
+torchaudio>=2.11.1
 
 # SSL model (wav2vec 2.0)
 # Note: fairseq can be tricky to install. If issues occur, the detector
 # will fall back to a simpler spectrogram-based model.
-fairseq>=0.12.0
+fairseq>=0.12.2
 
 # Audio processing
-numpy>=1.20.0
-scipy>=1.7.0
+numpy>=2.5.5
+scipy>=1.18.1
 
 # Optional: alternative audio loading
-librosa>=0.9.0
+librosa>=1.1.0
 
 # Optional: for better audio format support
-soundfile>=0.11.0
+soundfile>=0.14.0
