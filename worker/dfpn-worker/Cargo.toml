@@ -72,12 +72,10 @@ ndarray = { version = "0.17", optional = true }
 futures-util = "0.3"
 http = "1"
 reqwest = { workspace = true, features = ["stream"] }
+solana-rpc-client-api = "2.3"
 
 [features]
 default = []
 image-processing = ["image", "ndarray"]
 # onnx = ["ort", "ndarray", "image"]
 # candle = ["candle-core", "candle-nn", "candle-transformers", "image"]
-
-[dev-dependencies]
-solana-rpc-client-api = "2.3"
