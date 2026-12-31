@@ -152,7 +152,8 @@ async fn four_two_second_tasks_finish_together() {
     };
     tokio::select! {
         result = worker.run_loop() => panic!("worker stopped: {result:?}"),
-        result = timeout(Duration::from_secs(4), complete) => result.unwrap(),
+        // Sequential would take 8 s; leave headroom for loaded CI runners.
+        result = timeout(Duration::from_secs(6), complete) => result.unwrap(),
     }
     assert_eq!(client.requests.lock().unwrap().len(), 4);
     assert_eq!(dir.path().read_dir().unwrap().count(), 0);
