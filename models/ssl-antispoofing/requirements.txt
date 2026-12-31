@@ -15,7 +15,8 @@ numpy>=2.5.5
 scipy>=1.18.1
 
 # Optional: alternative audio loading
-librosa>=1.1.0
+# librosa 1.x requires Python 3.13+; keep 0.x allowed so Python 3.10-3.12 still installs
+librosa>=0.9.0
 
 # Optional: for better audio format support
 soundfile>=0.14.0

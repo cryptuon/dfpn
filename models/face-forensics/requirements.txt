@@ -9,7 +9,8 @@ torchvision>=0.29.2
 efficientnet-pytorch>=0.7.1
 
 # Face detection (MTCNN)
-facenet-pytorch>=2.6.0
+# 2.6.0 pins torch<2.3 and torchvision 0.17, which conflicts with the floors above
+facenet-pytorch>=2.5.3
 
 # Image processing
 opencv-python>=5.1.0.95
