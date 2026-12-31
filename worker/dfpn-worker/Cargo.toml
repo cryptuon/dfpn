@@ -45,6 +45,7 @@ dfpn-shared = { path = "../../programs/shared", features = ["cpi"] }
 # Additional
 getrandom = "0.3"
 async-trait = "0.1"
+futures-util = "0.3"
 shellexpand = "3.0"
 serde_yaml = "0.9"
 tempfile = "3"
@@ -71,12 +72,10 @@ ndarray = { version = "0.17", optional = true }
 futures-util = "0.3"
 http = "1"
 reqwest = { workspace = true, features = ["stream"] }
+solana-rpc-client-api = "2.3"
 
 [features]
 default = []
 image-processing = ["image", "ndarray"]
 # onnx = ["ort", "ndarray", "image"]
 # candle = ["candle-core", "candle-nn", "candle-transformers", "image"]
-
-[dev-dependencies]
-solana-rpc-client-api = "2.3"

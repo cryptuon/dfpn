@@ -75,7 +75,7 @@ pub(super) async fn download(
     save_response(response, storage).await
 }
 
-async fn save_response(
+pub(super) async fn save_response(
     mut response: reqwest::Response,
     storage: &StorageConfig,
 ) -> Result<TempPath> {
