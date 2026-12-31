@@ -15,6 +15,7 @@ use crate::client::{AvailableTask, DfpnClient};
 use crate::commit_reveal::CommitReveal;
 use crate::config::Config;
 use crate::inference::{create_detector, Detector};
+use crate::monitoring::Monitoring;
 
 /// Maximum retry attempts for RPC operations
 const MAX_RETRIES: u32 = 3;
@@ -81,11 +82,12 @@ pub struct TaskManager {
     model_pubkeys: HashMap<String, Pubkey>,
     /// Commitments saved before submission, so a restart can still reveal them.
     pending_reveals: Mutex<RevealStore>,
+    monitoring: Arc<Monitoring>,
 }
 
 impl TaskManager {
     /// Create a new task manager
-    pub fn new(config: Config, client: DfpnClient) -> Result<Self> {
+    pub fn new(config: Config, client: DfpnClient, monitoring: Arc<Monitoring>) -> Result<Self> {
         let state_dir =
             std::path::PathBuf::from(shellexpand::tilde(&config.storage.state_dir).as_ref())
                 .join(format!("{:?}", config.network))
@@ -97,6 +99,7 @@ impl TaskManager {
             detectors: HashMap::new(),
             model_pubkeys: HashMap::new(),
             pending_reveals,
+            monitoring,
         })
     }
 
@@ -128,6 +131,12 @@ impl TaskManager {
 
     pub async fn run(mut self) -> Result<()> {
         self.init_detectors()?;
+        self.monitoring
+            .models_loaded
+            .set(self.detectors.len() as i64);
+        self.monitoring
+            .pending_reveals
+            .set(self.pending_reveals.lock().await.len() as i64);
         self.sweep_media().await?;
         Arc::new(self).run_loop().await
     }
@@ -160,7 +169,10 @@ impl TaskManager {
                 }
                 Some(result) = polling.join_next(), if !polling.is_empty() => {
                     let tasks = match result? {
-                        Ok(tasks) => tasks,
+                        Ok(tasks) => {
+                            self.monitoring.poll_succeeded();
+                            tasks
+                        }
                         Err(e) => {
                             warn!("Failed to poll tasks: {e}");
                             continue;
@@ -177,6 +189,7 @@ impl TaskManager {
                             continue;
                         }
                         let worker = self.clone();
+                        self.monitoring.tasks_in_progress.inc();
                         let handle = jobs.spawn(async move { worker.process_task(id, task).await });
                         active.insert(handle.id(), id);
                     }
@@ -184,13 +197,16 @@ impl TaskManager {
                 Some(result) = jobs.join_next_with_id(), if !jobs.is_empty() => {
                     match result {
                         Ok((job, result)) => {
+                            self.monitoring.tasks_in_progress.dec();
                             let id = active.remove(&job).unwrap();
-                            match result {
-                                Ok(()) => {}
-                                Err(e) => error!("Failed to process task {id}: {e}"),
+                            if let Err(e) = result {
+                                self.monitoring.failed.inc();
+                                error!("Failed to process task {id}: {e}");
                             }
                         }
                         Err(e) => {
+                            self.monitoring.tasks_in_progress.dec();
+                            self.monitoring.failed.inc();
                             active.remove(&e.id());
                             error!("Task failed: {e}");
                         }
@@ -203,10 +219,14 @@ impl TaskManager {
     async fn process_task(&self, request_pubkey: Pubkey, task: AvailableTask) -> Result<()> {
         info!("Processing task: {}", task.request_id);
 
-        anyhow::ensure!(
-            self.client.now().await? < task.commit_deadline,
-            "Commit window closed"
-        );
+        if self.client.now().await? >= task.commit_deadline {
+            warn!(
+                "Task {} commit deadline has passed, skipping",
+                task.request_id
+            );
+            self.monitoring.skipped.inc();
+            return Ok(());
+        }
         let model_id = self.select_model(task.modalities)?;
         let model_pubkey = self.get_model_pubkey(&model_id);
         let detector = self
@@ -231,7 +251,14 @@ impl TaskManager {
                 let path = media.clone();
                 tokio::task::spawn_blocking(move || verify_content_hash(&path, &expected))
                     .await??;
-                detector.analyze(&media).await
+                let timer = self
+                    .monitoring
+                    .inference
+                    .with_label_values(&[&model_id])
+                    .start_timer();
+                let result = detector.analyze(&media).await;
+                timer.observe_duration();
+                result
             },
         )
         .await??;
@@ -250,7 +277,8 @@ impl TaskManager {
         );
 
         // Persist before sending. A failed RPC may still have landed on chain.
-        self.pending_reveals.lock().await.save(
+        let mut store = self.pending_reveals.lock().await;
+        store.save(
             request_pubkey,
             PendingReveal {
                 result,
@@ -261,6 +289,8 @@ impl TaskManager {
                 model_pubkey,
             },
         )?;
+        self.monitoring.pending_reveals.set(store.len() as i64);
+        drop(store);
 
         retry_async(
             || async {
@@ -268,7 +298,10 @@ impl TaskManager {
                     self.client.now().await? < task.commit_deadline,
                     "Commit window closed"
                 );
-                self.client.commit(&request_pubkey, commitment).await
+                self.client
+                    .commit(&request_pubkey, commitment)
+                    .await
+                    .inspect_err(|_| self.monitoring.commit_failures.inc())
             },
             MAX_RETRIES,
             "submit_commit",
@@ -276,6 +309,7 @@ impl TaskManager {
         .await?;
 
         info!("Commit submitted for task {}", task.request_id);
+        self.monitoring.committed.inc();
 
         Ok(())
     }
@@ -287,15 +321,24 @@ impl TaskManager {
         }
         let now = self.client.now().await?;
         // Don't hold the store while reveals confirm, so commits can still be saved.
-        let due = self.pending_reveals.lock().await.take_due(now)?;
+        let due = {
+            let mut store = self.pending_reveals.lock().await;
+            let before = store.len();
+            let due = store.take_due(now)?;
+            // Records past the reveal deadline were dropped unrevealed.
+            self.monitoring.failed.inc_by((before - store.len()) as u64);
+            due
+        };
         // Submit the whole due batch before waiting for confirmations.
         let results = futures_util::future::join_all(due.iter().map(|(id, reveal)| async move {
             match self.client.reveal(id, reveal).await {
                 Ok(()) => {
+                    self.monitoring.revealed.inc();
                     info!("Successfully revealed result for {id}");
                     Some(*id)
                 }
                 Err(e) => {
+                    self.monitoring.reveal_failures.inc();
                     warn!("Reveal failed for {id}: {e}");
                     None
                 }
@@ -306,6 +349,7 @@ impl TaskManager {
         for id in results.into_iter().flatten() {
             store.remove(&id)?;
         }
+        self.monitoring.pending_reveals.set(store.len() as i64);
         Ok(())
     }
 

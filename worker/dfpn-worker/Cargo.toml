@@ -16,6 +16,10 @@ solana-rpc-client = "2.3"
 # Async runtime
 tokio.workspace = true
 
+# Monitoring
+axum = "0.8"
+prometheus = { version = "0.13", default-features = false }
+
 # HTTP client
 reqwest.workspace = true
 
@@ -69,6 +73,7 @@ image = { version = "0.25", optional = true }
 ndarray = { version = "0.17", optional = true }
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
 futures-util = "0.3"
 http = "1"
 reqwest = { workspace = true, features = ["stream"] }

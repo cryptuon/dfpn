@@ -5,6 +5,7 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
+use std::{sync::Arc, time::Duration};
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
 
@@ -12,6 +13,7 @@ mod client;
 mod commit_reveal;
 mod config;
 mod inference;
+mod monitoring;
 mod task;
 
 use config::Config;
@@ -148,10 +150,15 @@ async fn start_worker(config: Config) -> Result<()> {
     let client = client::DfpnClient::new(&config)?;
 
     // Main worker loop
-    let task_manager = task::TaskManager::new(config, client)?;
-    task_manager.run().await?;
-
-    Ok(())
+    let monitoring = Arc::new(monitoring::Monitoring::new(Duration::from_millis(
+        config.worker.poll_interval_ms,
+    ))?);
+    let server = monitoring.start(&config.monitoring).await?;
+    let task_manager = task::TaskManager::new(config, client, monitoring)?;
+    tokio::select! {
+        result = task_manager.run() => result,
+        result = server => result?.map_err(Into::into),
+    }
 }
 
 async fn register_worker(config: Config, stake: u64, modalities: &str) -> Result<()> {
