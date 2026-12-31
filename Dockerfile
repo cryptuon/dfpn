@@ -65,10 +65,10 @@ RUN cd site && npm run build
 # ============================================================
 FROM nginx:1.29-bookworm
 
-# Install supervisord and Node.js runtime for Astro SSR
+# Install supervisord and Node.js runtime for Astro SSR (same major as the build stage)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends supervisor curl && \
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+    curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && \
     apt-get install -y --no-install-recommends nodejs && \
     rm -rf /var/lib/apt/lists/*
 

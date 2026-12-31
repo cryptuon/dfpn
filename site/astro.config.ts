@@ -33,6 +33,14 @@ export default defineConfig({
       },
     },
     server: {
+      // The site imports dashboard components via @dashboard. In the Docker
+      // build there is no workspace root above site/, so allow it explicitly.
+      fs: {
+        allow: [
+          new URL('.', import.meta.url).pathname,
+          new URL('../dashboard', import.meta.url).pathname,
+        ],
+      },
       proxy: {
         '/api': {
           target: 'http://127.0.0.1:3030',
