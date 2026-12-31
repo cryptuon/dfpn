@@ -134,6 +134,7 @@ async fn fixture() -> (TaskManager, Arc<FakeClient>, tempfile::TempDir) {
         detectors: HashMap::new(),
         model_pubkeys: HashMap::new(),
         pending_reveals: Mutex::new(RevealStore::open(state).unwrap()),
+        monitoring: Arc::new(Monitoring::new(Duration::from_secs(1)).unwrap()),
     };
     manager
         .detectors
@@ -151,12 +152,14 @@ async fn four_two_second_tasks_finish_together() {
         }
     };
     tokio::select! {
-        result = worker.run_loop() => panic!("worker stopped: {result:?}"),
+        result = worker.clone().run_loop() => panic!("worker stopped: {result:?}"),
         // Sequential would take 8 s; leave headroom for loaded CI runners.
         result = timeout(Duration::from_secs(6), complete) => result.unwrap(),
     }
     assert_eq!(client.requests.lock().unwrap().len(), 4);
     assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+    assert_eq!(worker.monitoring.committed.get(), 4);
+    assert_eq!(worker.monitoring.pending_reveals.get(), 4);
 }
 
 #[tokio::test]
@@ -281,6 +284,7 @@ async fn expired_reveal_is_discarded_at_cluster_deadline() {
     manager.process_pending_reveals().await.unwrap();
     assert!(manager.pending_reveals.lock().await.is_empty());
     assert_eq!(client.reveals.load(SeqCst), 0);
+    assert_eq!(manager.monitoring.failed.get(), 1);
 }
 
 #[tokio::test]
@@ -296,4 +300,6 @@ async fn committed_task_is_saved_until_revealed() {
     manager.process_pending_reveals().await.unwrap();
     assert_eq!(client.reveals.load(SeqCst), 1);
     assert!(manager.pending_reveals.lock().await.is_empty());
+    assert_eq!(manager.monitoring.revealed.get(), 1);
+    assert_eq!(manager.monitoring.pending_reveals.get(), 0);
 }
