@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1: Build the Rust indexer binary
 # ============================================================
-FROM rust:1.85-slim-bookworm AS rust-builder
+FROM rust:1.100-slim-bookworm AS rust-builder
 
 RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 
@@ -41,7 +41,7 @@ RUN cargo build --release --package dfpn-indexer
 # ============================================================
 # Stage 2: Build the Astro site (imports dashboard components)
 # ============================================================
-FROM node:20-alpine AS node-builder
+FROM node:26-alpine AS node-builder
 
 WORKDIR /app
 
@@ -63,12 +63,12 @@ RUN cd site && npm run build
 # ============================================================
 # Stage 3: Runtime image
 # ============================================================
-FROM nginx:1.27-bookworm
+FROM nginx:1.29-bookworm
 
-# Install supervisord and Node.js runtime for Astro SSR
+# Install supervisord and Node.js runtime for Astro SSR (same major as the build stage)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends supervisor curl && \
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+    curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && \
     apt-get install -y --no-install-recommends nodejs && \
     rm -rf /var/lib/apt/lists/*
 
