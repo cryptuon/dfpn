@@ -60,6 +60,9 @@ COPY site/ ./site/
 # Build Astro site
 RUN cd site && npm run build
 
+# Keep only the site's runtime dependencies for the SSR server
+RUN cd site && npm prune --omit=dev
+
 # ============================================================
 # Stage 3: Runtime image
 # ============================================================
@@ -80,6 +83,9 @@ COPY --from=rust-builder /build/target/release/dfpn-indexer /usr/local/bin/dfpn-
 COPY --from=node-builder /app/site/dist/client /usr/share/nginx/html
 # Server bundle for SSR pages
 COPY --from=node-builder /app/site/dist/server /app/server
+# Runtime dependencies for the server bundle (resolved from /app/node_modules)
+COPY --from=node-builder /app/site/node_modules /app/node_modules
+COPY --from=node-builder /app/site/package.json /app/package.json
 
 # Copy config files
 COPY site/nginx.conf /etc/nginx/conf.d/default.conf
