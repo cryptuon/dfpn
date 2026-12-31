@@ -10,8 +10,10 @@ path = "src/main.rs"
 
 [dependencies]
 # Solana
-solana-sdk = "5.0"
+solana-sdk = "3.0"
 solana-rpc-client = "3.1"
+solana-commitment-config = "3.1"
+solana-sdk-ids = "3.1"
 
 # Async runtime
 tokio.workspace = true
@@ -77,7 +79,7 @@ tower = { version = "0.5", features = ["util"] }
 futures-util = "0.3"
 http = "1"
 reqwest = { workspace = true, features = ["stream"] }
-solana-rpc-client-api = "2.3"
+solana-rpc-client-api = "3.1"
 
 [features]
 default = []
