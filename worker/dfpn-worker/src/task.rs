@@ -14,7 +14,7 @@ use tracing::{debug, error, info, warn};
 use crate::client::{AvailableTask, DfpnClient};
 use crate::commit_reveal::CommitReveal;
 use crate::config::Config;
-use crate::inference::{create_detector, AnalysisResult, Detector};
+use crate::inference::{create_detector, Detector};
 
 /// Maximum retry attempts for RPC operations
 const MAX_RETRIES: u32 = 3;

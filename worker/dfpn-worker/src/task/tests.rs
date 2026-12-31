@@ -1,6 +1,6 @@
 use super::*;
 use crate::config::ModelConfig;
-use crate::inference::DummyDetector;
+use crate::inference::{AnalysisResult, DummyDetector};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering::SeqCst};
