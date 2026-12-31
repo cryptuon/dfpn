@@ -14,9 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 # Solana
-solana-sdk = "2.3"
-solana-rpc-client = "2.3"
-solana-transaction-status-client-types = "2.3"
+solana-sdk = "3.0"
+solana-rpc-client = "3.1"
+solana-transaction-status-client-types = "3.1"
 
 # Full-text search
 tantivy = "0.27"
@@ -45,7 +45,7 @@ clap = { version = "4.0", features = ["derive"] }
 
 # Utilities
 borsh = "1.6"
-base64 = "0.22"
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 hex = "0.4"
 

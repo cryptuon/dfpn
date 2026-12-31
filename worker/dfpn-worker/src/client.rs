@@ -3,15 +3,15 @@
 use anyhow::{anyhow, Result};
 use borsh::BorshDeserialize;
 use dfpn_shared::{cpi, seeds};
+use solana_commitment_config::CommitmentConfig;
 use solana_rpc_client::rpc_client::RpcClient;
 use solana_sdk::{
-    commitment_config::CommitmentConfig,
     instruction::{AccountMeta, Instruction},
     pubkey::Pubkey,
     signature::{Keypair, Signer},
-    system_program,
     transaction::Transaction,
 };
+use solana_sdk_ids::system_program;
 use std::str::FromStr;
 
 use crate::config::Config;
@@ -172,7 +172,7 @@ impl DfpnClient {
         // Load wallet
         let wallet_path = shellexpand::tilde(&config.wallet_path).to_string();
         let wallet_bytes = std::fs::read(&wallet_path)?;
-        let wallet = Keypair::from_bytes(&serde_json::from_slice::<Vec<u8>>(&wallet_bytes)?)?;
+        let wallet = Keypair::try_from(serde_json::from_slice::<Vec<u8>>(&wallet_bytes)?.as_slice())?;
 
         // Parse program IDs
         let worker_registry_id = Pubkey::from_str(WORKER_REGISTRY_ID)?;
