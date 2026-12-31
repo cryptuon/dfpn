@@ -68,7 +68,9 @@ image = { version = "0.25", optional = true }
 ndarray = { version = "0.17", optional = true }
 
 [dev-dependencies]
-hyper = "0.14"
+futures-util = "0.3"
+http = "1"
+reqwest = { workspace = true, features = ["stream"] }
 
 [features]
 default = []

@@ -235,7 +235,15 @@ impl TaskManager {
         use sha2::{Digest, Sha256};
 
         let mut hasher = Sha256::new();
-        std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+        let mut file = std::fs::File::open(path)?;
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            let n = std::io::Read::read(&mut file, &mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
         let computed_hash: [u8; 32] = hasher.finalize().into();
 
         if &computed_hash != expected_hash {

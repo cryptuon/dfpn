@@ -147,24 +147,22 @@ mod tests {
             ..crate::config::Config::default().storage
         };
         let limit = 1024 * 1024;
-        let oversized = hyper::Response::new(vec![0; limit + 1]);
+        let oversized = http::Response::new(vec![0u8; limit + 1]);
         assert!(save_response(oversized.into(), &storage).await.is_err());
         assert!(!path.exists(), "known oversized body created a file");
 
         // No known length. Keep the channel open to ensure we abort before EOF.
-        let (mut sender, body) = hyper::Body::channel();
-        let response = hyper::Response::new(body).into();
-        let send = async {
-            sender.send_data(vec![0; limit].into()).await.unwrap();
-            sender.send_data(vec![1].into()).await.unwrap();
-        };
-        let receive =
-            tokio::time::timeout(Duration::from_secs(5), save_response(response, &storage));
-        let (_, result) = tokio::join!(send, receive);
+        use futures_util::StreamExt;
+        let chunks = futures_util::stream::iter([vec![0u8; limit], vec![1]])
+            .map(Ok::<_, std::io::Error>)
+            .chain(futures_util::stream::pending());
+        let response = http::Response::new(reqwest::Body::wrap_stream(chunks)).into();
+        let result =
+            tokio::time::timeout(Duration::from_secs(5), save_response(response, &storage)).await;
         assert!(result?.is_err());
         assert_eq!(path.read_dir()?.count(), 0);
 
-        let exact = hyper::Response::new(vec![0; limit]);
+        let exact = http::Response::new(vec![0u8; limit]);
         let file = save_response(exact.into(), &storage).await?;
         assert_eq!(file.metadata()?.len(), limit as u64);
         Ok(())
