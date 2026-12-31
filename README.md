@@ -149,6 +149,8 @@ Run the pieces locally (nothing is deployed, so a worker has no cluster to talk 
 # Dashboard dev server
 cd dashboard && npm install && npm run dev
 
+# Stake and reward operations need dfpn_mint in the worker YAML: the SPL mint the programs were initialised with.
+# No DFPN token exists; on a local validator, create a test mint and use its address.
 # Worker: download model weights, then start the daemon
 ./scripts/setup-models.sh
 cargo run --release -p dfpn-worker -- --config config.yaml start   # config-cpu.yaml for CPU-only

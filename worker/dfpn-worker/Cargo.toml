@@ -77,3 +77,6 @@ default = []
 image-processing = ["image", "ndarray"]
 # onnx = ["ort", "ndarray", "image"]
 # candle = ["candle-core", "candle-nn", "candle-transformers", "image"]
+
+[dev-dependencies]
+solana-rpc-client-api = "2.3"

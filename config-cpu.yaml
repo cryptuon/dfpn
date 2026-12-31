@@ -13,6 +13,9 @@ indexer_url: https://indexer.devnet.dfpn.network
 
 # Wallet configuration
 wallet_path: ~/.config/solana/id.json
+# SPL mint the programs were initialised with (no DFPN token exists; use a
+# test mint on a local validator). Needed before staking or claiming rewards.
+dfpn_mint: ""
 
 # Worker settings (reduced concurrency for CPU)
 worker:
