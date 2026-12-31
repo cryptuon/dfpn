@@ -1,0 +1,16 @@
+[
+  {
+    "id": "r1",
+    "requester": "Alice",
+    "content_hash": "abababababababababababababababababababababababababababababababab",
+    "storage_uri": "ipfs://sample",
+    "modalities": 1,
+    "status": "Open",
+    "fee_amount": 42,
+    "deadline": 200,
+    "commit_deadline": 150,
+    "created_at": 100,
+    "commit_count": 0,
+    "reveal_count": 0
+  }
+]
